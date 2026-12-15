@@ -50,7 +50,7 @@ async function refreshFriends() {
   const errs = [];
   await Promise.all(friends.map(async f => {
     try { friendData.set(f.repo, { items: await loadFriend(f), at: Date.now() }); }
-    catch (err) { errs.push(`${f.name}: ${err.message === 'Failed to fetch' ? 'internet yoxdur' : err.message}`); }
+    catch (err) { errs.push(`${f.name}: ${isNetworkError(err) ? 'internet yoxdur' : err.message}`); }
   }));
   $('#friends-msg').textContent = errs.join(' · ');
   renderFriends();
@@ -222,7 +222,7 @@ $('#friend-form').addEventListener('submit', async e => {
     renderFriends();
     updateFriendsBadge();
   } catch (err) {
-    msg.textContent = err.message === 'Failed to fetch' ? 'İnternet bağlantısı yoxdur.' : err.message;
+    msg.textContent = isNetworkError(err) ? 'İnternet bağlantısı yoxdur.' : err.message;
   }
 });
 

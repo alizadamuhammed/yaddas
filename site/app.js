@@ -77,6 +77,19 @@ function mergeItems(local, remote) {
   return [...map.values()];
 }
 
+// A request that never got an answer (no internet, weak signal, blocked). Each browser
+// words it differently: Chrome "Failed to fetch", Safari "Load failed",
+// Firefox "NetworkError when attempting to fetch resource". An HTTP answer (err.status) is not one.
+// fetch() itself rejects only with a TypeError, so any other TypeError counts too,
+// unless it reads like a bug in our code ("x is undefined", "not a function").
+function isNetworkError(err) {
+  if (!err || err.status) return false;
+  if (['AbortError', 'TimeoutError', 'NetworkError'].includes(err.name)) return true;
+  const msg = String(err.message || '');
+  if (/failed to fetch|fetch failed|load failed|networkerror|network ?error|network request failed|network connection was lost|internet connection appears to be offline/i.test(msg)) return true;
+  return err instanceof TypeError && !/undefined|null|not a function|not iterable|cannot read|cannot set|is not|invalid/i.test(msg);
+}
+
 // ---------- Text helpers ----------
 // Fold Azerbaijani letters so "seher" finds "şəhər". One char in, one char out,
 // so positions stay aligned for highlighting.

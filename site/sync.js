@@ -87,15 +87,17 @@ async function downloadImage(path) {
   return res.blob();
 }
 
-// Upload files added on this device. A file that keeps failing (e.g. a PDF too
-// big for GitHub) is given up after 3 tries, so it never blocks the notes.
+// Upload files added on this device. A file GitHub keeps refusing (an HTTP 4xx answer,
+// e.g. a PDF too big) is given up after 3 tries, so it never blocks the notes.
+// Network trouble and server errors (5xx) never count as a try: the file stays pending.
 async function uploadPendingFiles(filter) {
   for (const rec of (await pendingImages()).filter(r => filter(r.path))) {
     try {
       await uploadImage(rec.path, rec.blob);
       await markImageUploaded(rec.path);
     } catch (err) {
-      if ([401, 403].includes(err.status) || err.message === 'Failed to fetch') throw err;
+      if ([401, 403].includes(err.status) || isNetworkError(err)) throw err;
+      if (!(err.status >= 400 && err.status < 500)) { console.warn('upload', rec.path, err); continue; }
       const tries = (rec.tries || 0) + 1;
       await putImageRec({ ...rec, tries, pending: tries < 3, failed: tries >= 3 });
     }
@@ -137,7 +139,7 @@ async function runSync() {
     localStorage.setItem(SYNC_KEY + '.last', Date.now());
     setSyncStatus('ok');
   } catch (err) {
-    setSyncStatus('error', err.message === 'Failed to fetch' ? 'İnternet bağlantısı yoxdur' : err.message);
+    setSyncStatus('error', isNetworkError(err) ? 'İnternet bağlantısı yoxdur' : err.message);
   } finally {
     syncRunning = false;
     if (syncAgain) { syncAgain = false; runSync(); }
@@ -219,7 +221,7 @@ syncForm.addEventListener('submit', async e => {
     await runSync();
   } catch (err) {
     msg.classList.remove('ok');
-    msg.textContent = err.message === 'Failed to fetch' ? 'İnternet bağlantısı yoxdur.' : err.message;
+    msg.textContent = isNetworkError(err) ? 'İnternet bağlantısı yoxdur.' : err.message;
   }
 });
 

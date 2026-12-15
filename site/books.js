@@ -194,7 +194,7 @@ async function openReader(book, page) {
       setReaderMsg('Bu kitabın PDF faylı bu cihazda yoxdur. Faylı seçin:');
       $('#rd-attach').hidden = false;
     } else {
-      setReaderMsg('Kitab açılmadı: ' + (err.message === 'Failed to fetch' ? 'internet yoxdur.' : err.message));
+      setReaderMsg('Kitab açılmadı: ' + (isNetworkError(err) ? 'internet yoxdur.' : err.message));
     }
   }
 }
