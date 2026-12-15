@@ -6,6 +6,11 @@
 
 - **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
   Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir: fakt sual kimi göstərilir, toxunanda cavab açılır.
+  - Siyahıda cavab yuxarıda iri və qalın başlıq kimi, fakt isə onun altında yazılır.
+  - Cavablar əvvəlcə gizlidir (• • •). Karta bir dəfə toxunanda cavab açılır, ikinci toxunuşda redaktə açılır.
+    **👁 Cavabları göstər** hamısını birdən açır. Axtarış zamanı cavablar həmişə görünür.
+  - **Sıralama:** ən yeni (proqram hər açılanda belədir), ən köhnə, son dəyişən, A–Z.
+    **🔀 Qarışdır** siyahını təsadüfi düzür, hər basanda yeni sıra.
 - **Materiallar**: kitablardan cümlələr və parçalar. Kitab, müəllif, səhifə və sual ideyası yazılır. "Sualda istifadə olunub" işarəsi qoymaq olur.
 - **Kitablar**: PDF kitab əlavə edib proqramın içində oxuyursunuz.
   Mətni barmaqla seçəndə aşağıda **+ Fakt** və **+ Material** düymələri çıxır.

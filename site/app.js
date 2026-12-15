@@ -154,7 +154,27 @@ const state = {
   view: 'list',          // 'list' | 'sources'
   qtype: 'all',          // questions: 'all' | 'nhn' | 'xemse'
   qstatus: 'all',        // questions: status filter
+  sort: 'new',           // 'new' | 'old' | 'edited' | 'az' | 'shuffle' (not saved: every start is newest first)
+  showAnswers: false,    // facts: answers hidden until tapped (not saved)
 };
+const revealed = new Set();   // facts whose answer was tapped open
+let shuffleRank = new Map();  // id -> random rank for the 'shuffle' order
+
+const sortTitle = it => it.answer || it.theme || it.text || '';
+function sortRows(rows) {
+  switch (state.sort) {
+    case 'old': return rows.sort((a, b) => a.created - b.created);
+    case 'edited': return rows.sort((a, b) => (b.updated || b.created) - (a.updated || a.created));
+    case 'az': return rows.sort((a, b) => sortTitle(a).localeCompare(sortTitle(b), 'az', { sensitivity: 'base' }));
+    case 'shuffle': {
+      const rank = it => shuffleRank.get(it.id) ?? (shuffleRank.set(it.id, Math.random()), shuffleRank.get(it.id));
+      return rows.sort((a, b) => rank(a) - rank(b));
+    }
+    default: return rows.sort((a, b) => b.created - a.created);
+  }
+}
+// Answer shown? Always while searching, since the match may be in the answer.
+const answerShown = it => state.showAnswers || revealed.has(it.id) || searchWords().length > 0;
 
 const $ = sel => document.querySelector(sel);
 
@@ -171,7 +191,7 @@ const sourceKey = it => fold((it.source || '').trim());
 
 function filtered() {
   const words = searchWords();
-  return live()
+  const rows = live()
     .filter(it => it.type === state.type)
     .filter(it => [...state.tags].every(t => it.tags?.includes(t)))
     .filter(it => !state.source || sourceKey(it) === state.source)
@@ -179,8 +199,8 @@ function filtered() {
     .filter(it => state.type !== 'quote' || state.used === 'all' || (state.used === 'used') === !!it.used)
     .filter(it => state.type !== 'question' || state.qtype === 'all' || it.qtype === state.qtype)
     .filter(it => state.type !== 'question' || state.qstatus === 'all' || (it.status || 'idea') === state.qstatus)
-    .filter(it => { const h = haystack(it); return words.every(w => h.includes(w)); })
-    .sort((a, b) => b.created - a.created);
+    .filter(it => { const h = haystack(it); return words.every(w => h.includes(w)); });
+  return sortRows(rows);
 }
 
 function tagCounts(type) {
@@ -235,6 +255,12 @@ function render() {
   $('#btn-sources').hidden = state.type === 'question';
   if (state.type === 'question' && state.view === 'sources') state.view = 'list';
   $('#btn-star').classList.toggle('on', state.star);
+  $('#btn-answers').hidden = state.type !== 'fact' || state.view === 'sources';
+  $('#btn-answers').textContent = state.showAnswers ? '🙈 Cavabları gizlət' : '👁 Cavabları göstər';
+  $('#btn-answers').classList.toggle('on', state.showAnswers);
+  $('#sort').value = state.sort;
+  $('#sort').hidden = $('#btn-shuffle').hidden = state.view === 'sources';
+  $('#btn-shuffle').classList.toggle('on', state.sort === 'shuffle');
   $('#btn-sources').classList.toggle('on', state.view === 'sources');
 
   // Active filters line
@@ -286,8 +312,15 @@ function renderItem(it, words = [], { inDialog = false } = {}) {
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
     onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
   }));
+  // A fact with an answer reads like a card: the answer is the title, the fact under it.
+  const hidden = it.type === 'fact' && it.answer && !answerShown(it);
+  if (it.type === 'fact' && it.answer) {
+    li.classList.add('has-title');
+    li.append(hidden
+      ? el('p', { className: 'title hidden-answer', textContent: '• • •', title: 'Cavabı görmək üçün toxunun' })
+      : el('p', { className: 'title' }, highlighted(it.answer, words)));
+  }
   li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
-  if (it.answer) li.append(el('p', { className: 'answer' }, el('span', { className: 'muted', textContent: 'Cavab: ' }), highlighted(it.answer, words)));
 
   const meta = [];
   if (it.source) meta.push(it.source);
@@ -313,7 +346,12 @@ function renderItem(it, words = [], { inDialog = false } = {}) {
     ...it.images.map(p => thumb(p, { onclick: e => { e.stopPropagation(); openLightbox(p); } }))));
   if (it.tags?.length) li.append(el('div', { className: 'tags' }, ...it.tags.map(t => tagChip(t, { on: state.tags.has(t) }))));
 
-  const open = () => { if (inDialog) $('#random-dialog').close(); openEditor(it); };
+  // While the answer is hidden, the first tap only reveals it; the next one opens the editor.
+  const open = () => {
+    if (hidden) { revealed.add(it.id); inDialog ? showRandom(it) : li.replaceWith(renderItem(it, words)); return; }
+    if (inDialog) $('#random-dialog').close();
+    openEditor(it);
+  };
   li.addEventListener('click', open);
   li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) open(); });
   return li;
@@ -655,6 +693,22 @@ $('#filter-used').addEventListener('change', e => { state.used = e.target.value;
 $('#filter-qtype').addEventListener('change', e => { state.qtype = e.target.value; render(); });
 $('#filter-qstatus').addEventListener('change', e => { state.qstatus = e.target.value; render(); });
 $('#btn-star').addEventListener('click', () => { state.star = !state.star; render(); });
+$('#sort').addEventListener('change', e => {
+  state.sort = e.target.value;
+  if (state.sort === 'shuffle') shuffleRank = new Map();
+  render();
+});
+$('#btn-shuffle').addEventListener('click', () => {
+  state.sort = 'shuffle';
+  shuffleRank = new Map();   // a new order on every press
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+$('#btn-answers').addEventListener('click', () => {
+  state.showAnswers = !state.showAnswers;
+  revealed.clear();
+  render();
+});
 $('#btn-sources').addEventListener('click', () => { state.view = state.view === 'sources' ? 'list' : 'sources'; render(); });
 function addNew() {
   if (state.type === 'question') openQEditor(null, { qtype: state.qtype === 'xemse' ? 'xemse' : 'nhn' });
