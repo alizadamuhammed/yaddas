@@ -435,6 +435,7 @@ function openEditor(it = null, prefill = null) {
   form.page.value = it?.page ?? pre?.page ?? '';
   form.page.placeholder = lastPage ? `əvvəlki: ${lastPage}` : '';
   form.tags.value = (it?.tags ?? [...state.tags]).join(', ');
+  refreshTagPick(form.tags);
   form.note.value = it?.note ?? '';
   form.used.checked = !!it?.used;
   form.star.checked = it ? !!it.star : state.star;
@@ -447,7 +448,6 @@ function openEditor(it = null, prefill = null) {
   renderDraftImages();
   $('#similar').hidden = true;
 
-  $('#tag-suggestions').replaceChildren(...tagCounts().map(([t]) => el('option', { value: t })));
   const sources = new Map();
   for (const i of live()) if (i.type === type && i.source?.trim()) sources.set(sourceKey(i), i.source.trim());
   $('#source-suggestions').replaceChildren(...[...sources.values()].map(s => el('option', { value: s })));
@@ -691,6 +691,69 @@ function openAny(it) {
   if (it.type === 'question') openQEditor(it);
   else openEditor(it);
 }
+
+// ---------- Tag picker (replaces typing tags with commas) ----------
+// The hidden input keeps the value as "a, b, c"; the picker shows chosen tags, all tags and a box for new ones.
+function setupTagPick(input) {
+  const chosen = el('div', { className: 'tp-chosen' });
+  const search = el('input', { type: 'text', placeholder: 'Axtar və ya yeni teq yaz…', autocomplete: 'off', autocapitalize: 'off', enterKeyHint: 'done' });
+  const create = el('button', { type: 'button', className: 'small primary', hidden: true });
+  const all = el('div', { className: 'tp-all' });
+  const box = el('div', { className: 'tagpick' }, chosen, el('div', { className: 'tp-new' }, search, create), all);
+  input.after(box);
+
+  const get = () => parseTags(input.value);
+  const set = tags => {
+    input.value = tags.join(', ');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    draw();
+  };
+  const toggle = t => { const cur = get(); set(cur.includes(t) ? cur.filter(x => x !== t) : [...cur, t]); };
+  const addTyped = () => {
+    const typed = parseTags(search.value);
+    if (!typed.length) return;
+    const cur = get();
+    set([...cur, ...typed.filter(t => !cur.includes(t))]);
+    search.value = '';
+    draw();
+    search.focus();
+  };
+
+  function draw() {
+    const cur = get();
+    chosen.replaceChildren(...(cur.length
+      ? cur.map(t => el('button', { type: 'button', className: 'tag on', textContent: '#' + t + ' ✕', title: 'Götür', onclick: () => toggle(t) }))
+      : [el('span', { className: 'muted', textContent: 'Teq seçilməyib' })]));
+    const q = fold(search.value.trim());
+    const counts = tagCounts();
+    const shown = counts.filter(([t]) => !q || fold(t).includes(q));
+    all.replaceChildren(...(shown.length
+      ? shown.map(([t, n]) => el('button', {
+          type: 'button', className: 'tag' + (cur.includes(t) ? ' on' : ''), onclick: () => toggle(t),
+        }, '#' + t, el('small', { textContent: n })))
+      : [el('span', { className: 'muted', textContent: counts.length ? 'Belə teq yoxdur.' : 'Hələ teq yoxdur.' })]));
+    const typed = normTag(search.value.split(/[,;]/)[0] || '');
+    const exists = counts.some(([t]) => t === typed);
+    create.hidden = !typed || exists;
+    create.textContent = `+ “${typed}” yarat`;
+  }
+  search.addEventListener('input', draw);
+  search.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();   // never submit the form from here
+    const typed = normTag(search.value);
+    const match = typed && tagCounts().map(([t]) => t).filter(t => fold(t).includes(fold(typed)));
+    // Enter picks the only match, otherwise creates what was typed.
+    if (match && match.length === 1 && !get().includes(match[0]) && match[0] !== typed) { toggle(match[0]); search.value = ''; draw(); }
+    else addTyped();
+  });
+  create.addEventListener('click', addTyped);
+  input._tagpick = { draw, clear: () => { search.value = ''; } };
+  draw();
+}
+function refreshTagPick(input) { input._tagpick?.clear(); input._tagpick?.draw(); }
+document.querySelectorAll('input[data-tagpick]').forEach(setupTagPick);
 
 // ---------- Tag manager ----------
 const tagDialog = $('#tag-dialog');

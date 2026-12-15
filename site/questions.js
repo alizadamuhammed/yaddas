@@ -26,6 +26,7 @@ function openQEditor(it = null, prefill = null) {
   for (const k of ['text', 'answer', 'accept', 'reject', 'comment', 'sources', 'link', 'theme', 'venue']) qForm[k].value = v[k] ?? '';
   XEMSE_POINTS.forEach((_, i) => { qForm['q' + i].value = v.rows?.[i]?.q ?? ''; qForm['a' + i].value = v.rows?.[i]?.a ?? ''; });
   qForm.tags.value = (v.tags ?? []).join(', ');
+  refreshTagPick(qForm.tags);
   qForm.status.value = v.status || 'idea';
   qForm.star.checked = !!v.star;
   $('#btn-q-delete').hidden = !it;

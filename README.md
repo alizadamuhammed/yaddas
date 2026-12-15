@@ -42,6 +42,7 @@
 - **Eyni kitabdan ardıcıl əlavə**: yeni material əvvəlki kitabın adı və müəllifi ilə açılır, əvvəlki səhifə də göstərilir.
 - **📚 Kitablar / Mənbələr**: qeydlər mənbəyə görə qruplaşır. Bir kitaba klikləsəniz, ondan yazdıqlarınızın hamısını görürsünüz.
 - **Təkrar xəbərdarlığı**: yazdığınız mətnə oxşar qeyd artıq varsa, yazarkən xəbərdarlıq çıxır.
+- **Teq seçimi**: qeyd yazarkən bütün teqlər siyahıda görünür, toxunaraq seçirsiniz. Axtarış qutusuna yazıb siyahını süzmək və ya **+ yarat** ilə yeni teq açmaq olur.
 - **# Teqlər**: teqin adını dəyişmək, iki teqi birləşdirmək və teqi silmək olur.
 - **★ Ulduz**: vacib qeydləri işarələmək, yalnız onları göstərmək və təkrar etmək olur.
 - **🎲 Təsadüfi**: hazırkı siyahıdan təsadüfi bir qeyd göstərir.

@@ -329,6 +329,15 @@ body.reading { overflow: hidden; }
 }
 .related-kind { font-size: .72rem; font-weight: 700; color: var(--accent); text-transform: uppercase; flex: none; }
 
+/* ---------- Tag picker ---------- */
+.field { display: grid; gap: 6px; font-size: .9rem; }
+.tagpick { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); }
+.tp-chosen, .tp-all { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-all { max-height: 150px; overflow-y: auto; padding-top: 8px; border-top: 1px dashed var(--line); }
+.tp-new { display: flex; gap: 6px; }
+.tp-new input { flex: 1; min-width: 0; }
+.tp-new button { flex: none; white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+
 /* ---------- View dialog ---------- */
 #view-dialog { display: none; }
 #view-dialog[open] { display: flex; flex-direction: column; max-height: 92vh; }

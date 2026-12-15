@@ -127,10 +127,9 @@
       </div>
       <p id="from-book" class="hint from-book" hidden></p>
       <p id="prefill-note" class="hint" hidden>Əvvəlki kitabdan dolduruldu · <button type="button" id="btn-clear-prefill" class="link">təmizlə</button></p>
-      <label>Teqlər <span class="muted">(vergüllə ayırın)</span>
-        <input name="tags" type="text" list="tag-suggestions" autocomplete="off" placeholder="tarix, coğrafiya, ədəbiyyat">
-        <datalist id="tag-suggestions"></datalist>
-      </label>
+      <div class="field">Teqlər
+        <input name="tags" type="hidden" data-tagpick>
+      </div>
       <label>Qeyd <span class="muted" data-only="quote">(sual ideyası)</span>
         <textarea name="note" rows="2"></textarea>
       </label>
@@ -180,9 +179,9 @@
       <label>Şərh <textarea name="comment" rows="3"></textarea></label>
       <label>Mənbə(lər) <textarea name="sources" rows="2"></textarea></label>
       <label>Link <input name="link" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
-      <label>Teqlər <span class="muted">(vergüllə ayırın)</span>
-        <input name="tags" type="text" list="tag-suggestions" autocomplete="off">
-      </label>
+      <div class="field">Teqlər
+        <input name="tags" type="hidden" data-tagpick>
+      </div>
       <div class="row">
         <label>Status
           <select name="status">
