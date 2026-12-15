@@ -10,9 +10,31 @@
 
 ## Məlumatlar harada saxlanılır
 
-Hamısı brauzerin daxili yaddaşında (`localStorage`) saxlanılır, GitHub-a göndərilmir. Repo public olsa da qeydləriniz görünmür.
-Bunun mənası: başqa brauzer və ya cihazda qeydlər görünmür, brauzer məlumatlarını silsəniz qeydlər də gedir.
-Ona görə **“Yedəklə”** düyməsi ilə vaxtaşırı JSON faylı yükləyin. **“Yedəkdən bərpa et”** həmin faylı geri yükləyir və mövcud qeydlərlə birləşdirir.
+Qeydlər əvvəlcə brauzerin öz yaddaşında saxlanılır, ona görə internet olmasa da işləyir.
+
+**Sinxronizasiya:** telefon və kompüterdə eyni qeydləri görmək üçün qeydlər sizin ayrıca **private** GitHub reponuzda `data.json` faylında saxlanılır.
+Bu sayt public repoda olsa da, qeydləriniz o private repodadır və başqaları onları görmür.
+
+Qurmaq üçün:
+1. Yeni **private** repo yaradın, məsələn `yaddas-data`. Yaradanda "Add a README file" seçin.
+2. Token yaradın: GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   - Repository access: **Only select repositories** → `yaddas-data`
+   - Permissions → Repository permissions → **Contents: Read and write**
+   - Expiration: istədiyiniz müddət. Müddət bitəndə yeni token yaradıb saytda yeniləyirsiniz.
+3. Saytda yuxarı sağdakı **"Sinxron deyil"** düyməsinə basın, repo adını və tokeni yazın.
+4. Eyni addımı digər cihazda da edin, eyni token işləyir.
+
+Proqram açılanda, ona qayıdanda və hər dəyişiklikdən 1–2 saniyə sonra öz-özünə sinxronlaşır.
+Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da qalır, yəni hər dəyişikliyin köhnə versiyasına qayıtmaq olar.
+
+**Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür.
+
+## Telefona proqram kimi qoymaq
+
+- **iPhone (Safari):** Paylaş düyməsi → **Add to Home Screen**.
+- **Android (Chrome):** ⋮ menyusu → **Add to Home screen / Install app**.
+
+Ana ekrandan ayrıca proqram kimi açılır və internetsiz də işləyir.
 
 ## Deploy
 

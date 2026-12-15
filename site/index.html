@@ -3,12 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2f5d8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Yaddaş">
   <title>Yaddaş dəftəri</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <h1>Yaddaş dəftəri</h1>
+    <div class="titlebar">
+      <h1>Yaddaş dəftəri</h1>
+      <button id="btn-sync" class="sync" data-state="off">Sinxron deyil</button>
+    </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
       <button class="tab" data-type="quote" role="tab">Sual materialı <span class="count" id="count-quote">0</span></button>
@@ -23,7 +32,7 @@
         <option value="unused">İstifadə olunmayıb</option>
         <option value="used">Sualda istifadə olunub</option>
       </select>
-      <button id="btn-add" class="primary">+ Yeni</button>
+      <button id="btn-add" class="primary" aria-label="Yeni qeyd">+ <span>Yeni</span></button>
     </section>
 
     <section class="tagbar">
@@ -44,7 +53,7 @@
     <label class="filebtn">Yedəkdən bərpa et
       <input type="file" id="file-import" accept="application/json,.json" hidden>
     </label>
-    <span class="muted">Məlumatlar yalnız bu brauzerdə saxlanılır. Vaxtaşırı yedəkləyin.</span>
+    <span class="muted" id="storage-note"></span>
   </footer>
 
   <dialog id="editor">
@@ -79,6 +88,29 @@
         <span class="spacer"></span>
         <button type="button" id="btn-cancel">Ləğv et</button>
         <button type="submit" class="primary">Yadda saxla</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="sync-dialog">
+    <form id="sync-form">
+      <h2>Sinxronizasiya</h2>
+      <p class="muted">Qeydlər sizin <b>private</b> GitHub reponuzda <code>data.json</code> faylında saxlanılır.
+        Telefon və kompüterdə eyni repo və token yazın, hər ikisində eyni qeydlər görünəcək.</p>
+      <label>Məlumat reposu
+        <input name="repo" type="text" placeholder="istifadəçi/yaddas-data" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      </label>
+      <label>Token <span class="muted">(fine-grained, yalnız bu repo, Contents: Read and write)</span>
+        <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required>
+      </label>
+      <p class="muted">Token yalnız bu cihazda saxlanılır və yalnız api.github.com-a göndərilir.</p>
+      <p id="sync-msg" class="msg"></p>
+      <menu>
+        <button type="button" id="btn-sync-off" class="danger" hidden>Söndür</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-sync-now" hidden>İndi sinxronlaşdır</button>
+        <button type="button" id="btn-sync-close">Bağla</button>
+        <button type="submit" class="primary">Qoş</button>
       </menu>
     </form>
   </dialog>
