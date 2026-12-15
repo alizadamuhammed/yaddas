@@ -163,7 +163,7 @@ function setSyncStatus(kind, detail = '') {
   }[kind];
   btn.textContent = text;
   btn.dataset.state = kind;
-  btn.title = detail || text;
+  btn.title = kind === 'error' ? `${detail} — yenidən cəhd üçün basın` : (syncCfg ? 'İndi sinxronlaşdır' : 'Sinxronizasiyanı qur');
   const msg = $('#sync-msg');
   msg.textContent = kind === 'error' ? detail : (kind === 'ok' ? `Qoşulub. Son sinxronizasiya: ${time}` : '');
   msg.classList.toggle('ok', kind === 'ok');
@@ -175,15 +175,21 @@ function setSyncStatus(kind, detail = '') {
 // Settings dialog
 const syncDialog = $('#sync-dialog');
 const syncForm = $('#sync-form');
-$('#btn-sync').addEventListener('click', () => {
+function openSettings() {
   syncForm.repo.value = syncCfg?.repo ?? '';
   syncForm.token.value = syncCfg?.token ?? '';
   $('#btn-sync-off').hidden = !syncCfg;
-  $('#btn-sync-now').hidden = !syncCfg;
+  $('#btn-sync-save').textContent = syncCfg ? 'Yadda saxla' : 'Qoş';
   syncDialog.showModal();
+}
+// The status pill only syncs; setup lives under ⚙.
+$('#btn-sync').addEventListener('click', () => {
+  if (!syncCfg) { openSettings(); return; }
+  if ($('#btn-sync').dataset.state === 'error' && !navigator.onLine) { setSyncStatus('offline'); return; }
+  runSync();
 });
+$('#btn-settings').addEventListener('click', openSettings);
 $('#btn-sync-close').addEventListener('click', () => syncDialog.close());
-$('#btn-sync-now').addEventListener('click', () => runSync());
 $('#btn-sync-off').addEventListener('click', () => {
   if (!confirm('Bu cihazda sinxronizasiya söndürülsün? Qeydlər bu cihazda qalacaq.')) return;
   syncCfg = null;
@@ -209,7 +215,7 @@ syncForm.addEventListener('submit', async e => {
     syncCfg = { repo, token };
     localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
     $('#btn-sync-off').hidden = false;
-    $('#btn-sync-now').hidden = false;
+    $('#btn-sync-save').textContent = 'Yadda saxla';
     await runSync();
   } catch (err) {
     msg.classList.remove('ok');

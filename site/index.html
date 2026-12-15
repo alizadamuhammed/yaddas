@@ -16,7 +16,10 @@
   <header class="top">
     <div class="titlebar">
       <h1>Yaddaş dəftəri</h1>
-      <button id="btn-sync" class="sync" data-state="off">Sinxron deyil</button>
+      <div class="top-actions">
+        <button id="btn-sync" class="sync" data-state="off" title="İndi sinxronlaşdır">Sinxron deyil</button>
+        <button id="btn-settings" class="icon-btn" title="Ayarlar" aria-label="Ayarlar">⚙</button>
+      </div>
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
@@ -86,13 +89,6 @@
     <section id="library" hidden></section>
   </main>
 
-  <footer class="bottom">
-    <button id="btn-export">Yedəklə (JSON yüklə)</button>
-    <label class="filebtn">Yedəkdən bərpa et
-      <input type="file" id="file-import" accept="application/json,.json" hidden>
-    </label>
-    <span class="muted" id="storage-note"></span>
-  </footer>
 
   <!-- Add / edit a record -->
   <dialog id="editor">
@@ -320,10 +316,11 @@
   <!-- Full-size picture -->
   <dialog id="lightbox"><img id="lightbox-img" alt=""></dialog>
 
-  <!-- Sync settings -->
+  <!-- Settings: sync + backup -->
   <dialog id="sync-dialog">
     <form id="sync-form">
-      <h2>Sinxronizasiya</h2>
+      <h2>Ayarlar</h2>
+      <h3 class="set-h">Sinxronizasiya</h3>
       <p class="muted">Qeydlər və şəkillər sizin <b>private</b> GitHub reponuzda saxlanılır.
         Telefon və kompüterdə eyni repo və token yazın, hər ikisində eyni qeydlər görünəcək.</p>
       <label>Məlumat reposu
@@ -337,9 +334,19 @@
       <menu>
         <button type="button" id="btn-sync-off" class="danger" hidden>Söndür</button>
         <span class="spacer"></span>
-        <button type="button" id="btn-sync-now" hidden>İndi sinxronlaşdır</button>
+        <button type="submit" class="primary" id="btn-sync-save">Qoş</button>
+      </menu>
+      <h3 class="set-h">Yedək</h3>
+      <p class="muted" id="storage-note"></p>
+      <div class="set-row">
+        <button type="button" id="btn-export">Yedəklə (JSON yüklə)</button>
+        <label class="filebtn">Yedəkdən bərpa et
+          <input type="file" id="file-import" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <menu>
+        <span class="spacer"></span>
         <button type="button" id="btn-sync-close">Bağla</button>
-        <button type="submit" class="primary">Qoş</button>
       </menu>
     </form>
   </dialog>

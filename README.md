@@ -59,13 +59,14 @@ Qurmaq üçün:
    - Repository access: **Only select repositories** → `yaddas-data`
    - Permissions → Repository permissions → **Contents: Read and write**
    - Expiration: istədiyiniz müddət. Müddət bitəndə yeni token yaradıb saytda yeniləyirsiniz.
-3. Saytda yuxarı sağdakı **"Sinxron deyil"** düyməsinə basın, repo adını və tokeni yazın.
+3. Saytda yuxarı sağdakı **⚙ Ayarlar** düyməsinə basın, repo adını və tokeni yazın.
 4. Eyni addımı digər cihazda da edin, eyni token işləyir.
 
+Yuxarı sağdakı **"Sinxron ✓ 09:11"** yazısı son sinxronizasiya vaxtını göstərir, ona basanda dərhal sinxronlaşır.
 Proqram açılanda, ona qayıdanda və hər dəyişiklikdən 1–2 saniyə sonra öz-özünə sinxronlaşır.
 Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da qalır, yəni hər dəyişikliyin köhnə versiyasına qayıtmaq olar.
 
-**Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür. Bu faylda şəkillər yoxdur, şəkillər yalnız GitHub reposunda saxlanılır.
+**⚙ Ayarlar**dakı **Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür. Bu faylda şəkillər yoxdur, şəkillər yalnız GitHub reposunda saxlanılır.
 
 Şəkillər `yaddas-data` reposunun `images/` qovluğuna, PDF kitablar isə `books/` qovluğuna yazılır.
 GitHub 100 MB-dan böyük faylları qəbul etmir. Belə bir kitab yalnız əlavə olunduğu cihazda qalır.

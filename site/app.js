@@ -226,7 +226,6 @@ function render() {
   $('#review').hidden = !isReview;
   $('#library').hidden = !isBooks;
   $('#drafts').hidden = !isDrafts;
-  $('.bottom').hidden = isReview;
   if (isReview) { renderReview(); return; }
   if (isBooks) { renderLibrary(); return; }
   if (isDrafts) { renderDrafts(); return; }
