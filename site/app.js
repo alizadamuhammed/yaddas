@@ -1,8 +1,9 @@
 'use strict';
+// Core: records, rendering, editor, tags, sources, random fact, backup.
+// Loaded first; images.js, sync.js, ocr.js, review.js add to it; main.js starts the app.
 
 // ---------- Local storage ----------
 const STORE_KEY = 'yaddas.v1';
-const SYNC_KEY = 'yaddas.sync';
 
 function loadLocal() {
   try {
@@ -17,13 +18,13 @@ function saveLocal() {
   localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, items }));
 }
 
-// Ask the browser not to evict our data when disk is low.
 navigator.storage?.persist?.();
 
 // All records, including deleted ones (kept as tombstones so a deletion
 // on one device also reaches the others).
 let items = loadLocal();
 const live = () => items.filter(i => !i.deleted);
+const byId = id => items.find(i => i.id === id);
 
 // Any local change: save, redraw, and schedule a sync.
 function changed() {
@@ -32,15 +33,20 @@ function changed() {
   scheduleSync();
 }
 
+// Change one record and stamp it.
+function touch(it, patch) {
+  Object.assign(it, patch, { updated: Date.now() });
+}
+
 // Merge two lists by id; the newer `updated` wins.
 function mergeItems(local, remote) {
-  const byId = new Map(local.map(i => [i.id, i]));
+  const map = new Map(local.map(i => [i.id, i]));
   for (const it of remote) {
     if (!it?.id || !['fact', 'quote'].includes(it.type)) continue;
-    const cur = byId.get(it.id);
-    if (!cur || (it.updated || 0) > (cur.updated || 0)) byId.set(it.id, it);
+    const cur = map.get(it.id);
+    if (!cur || (it.updated || 0) > (cur.updated || 0)) map.set(it.id, it);
   }
-  return [...byId.values()];
+  return [...map.values()];
 }
 
 // ---------- Text helpers ----------
@@ -60,11 +66,12 @@ function fold(s) {
   return out;
 }
 
+const normTag = t => String(t).trim().replace(/^#/, '').toLocaleLowerCase('az');
 function parseTags(s) {
   const seen = new Set();
   return String(s || '')
     .split(/[,;\n]/)
-    .map(t => t.trim().replace(/^#/, '').toLocaleLowerCase('az'))
+    .map(normTag)
     .filter(t => t && !seen.has(t) && seen.add(t));
 }
 
@@ -74,13 +81,19 @@ function newId() {
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
-  Object.assign(node, props);
-  for (const c of children) if (c != null) node.append(c);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+    else node[k] = v;
+  }
+  for (const c of children) if (c != null && c !== false) node.append(c);
   return node;
 }
 
+const searchWords = () => fold(state.query).split(/\s+/).filter(Boolean);
+
 // Text with search words wrapped in <mark>, built safely from DOM nodes.
 function highlighted(text, words) {
+  text = String(text ?? '');
   const frag = document.createDocumentFragment();
   if (!words.length) { frag.append(text); return frag; }
   const folded = fold(text);
@@ -100,27 +113,45 @@ function highlighted(text, words) {
   return frag;
 }
 
+// "[[hidden]]" parts of a fact: shown bold in the list, blanked in review.
+const plainText = t => String(t || '').replace(/\[\[(.+?)\]\]/g, '$1');
+function textWithCloze(text, words) {
+  const frag = document.createDocumentFragment();
+  String(text).split(/(\[\[.+?\]\])/).forEach(part => {
+    const m = part.match(/^\[\[(.+)\]\]$/);
+    frag.append(m ? el('b', { className: 'cloze' }, highlighted(m[1], words)) : highlighted(part, words));
+  });
+  return frag;
+}
+
 // ---------- State ----------
 const state = {
-  type: 'fact',          // 'fact' | 'quote'
+  type: 'fact',          // 'fact' | 'quote' | 'review'
   query: '',
   tags: new Set(),       // active tag filters (AND)
+  source: null,          // active source/book filter (folded name)
+  star: false,           // only starred
   used: 'all',           // quote filter
+  view: 'list',          // 'list' | 'sources'
 };
 
 const $ = sel => document.querySelector(sel);
-const listEl = $('#list');
 
-// ---------- Rendering ----------
+// ---------- Filtering ----------
 function haystack(it) {
-  return fold([it.text, it.source, it.author, it.page, it.note, (it.tags || []).join(' ')].join(' \n '));
+  return fold([plainText(it.text), it.answer, it.source, it.author, it.page, it.note, (it.tags || []).join(' ')].join(' \n '));
 }
 
+// Sources are grouped ignoring case and Azerbaijani letters.
+const sourceKey = it => fold((it.source || '').trim());
+
 function filtered() {
-  const words = fold(state.query).split(/\s+/).filter(Boolean);
+  const words = searchWords();
   return live()
     .filter(it => it.type === state.type)
     .filter(it => [...state.tags].every(t => it.tags?.includes(t)))
+    .filter(it => !state.source || sourceKey(it) === state.source)
+    .filter(it => !state.star || it.star)
     .filter(it => state.type !== 'quote' || state.used === 'all' || (state.used === 'used') === !!it.used)
     .filter(it => { const h = haystack(it); return words.every(w => h.includes(w)); })
     .sort((a, b) => b.created - a.created);
@@ -129,12 +160,13 @@ function filtered() {
 function tagCounts(type) {
   const counts = new Map();
   for (const it of live()) {
-    if (it.type !== type) continue;
+    if (type && it.type !== type) continue;
     for (const t of it.tags || []) counts.set(t, (counts.get(t) || 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'az'));
 }
 
+// ---------- Rendering ----------
 function tagChip(t, { count, on } = {}) {
   const chip = el('button', { type: 'button', className: 'tag' + (on ? ' on' : ''), textContent: '#' + t });
   if (count != null) chip.append(el('small', { textContent: count }));
@@ -144,41 +176,79 @@ function tagChip(t, { count, on } = {}) {
 }
 
 function toggleTag(t) {
+  if (state.type === 'review') return;
   state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
+  state.view = 'list';
+  $('#random-dialog').open && $('#random-dialog').close();
   render();
 }
 
 function render() {
   const all = live();
+  const isReview = state.type === 'review';
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
   $('#count-fact').textContent = all.filter(i => i.type === 'fact').length;
   $('#count-quote').textContent = all.filter(i => i.type === 'quote').length;
+  $('#count-review').textContent = all.filter(i => i.learn && isCard(i)).length || '';
+
+  $('#browse').hidden = isReview;
+  $('#review').hidden = !isReview;
+  $('.bottom').hidden = isReview;
+  if (isReview) { renderReview(); return; }
+
   $('#filter-used').hidden = state.type !== 'quote';
+  $('#btn-star').classList.toggle('on', state.star);
+  $('#btn-sources').classList.toggle('on', state.view === 'sources');
+  $('#btn-sources').textContent = state.type === 'quote' ? '📚 Kitablar' : '📚 Mənbələr';
+
+  // Active filters line
+  const active = [...state.tags].map(t => tagChip(t, { on: true }));
+  if (state.source) {
+    const name = all.find(i => sourceKey(i) === state.source)?.source || state.source;
+    active.unshift(el('button', { type: 'button', className: 'tag on', textContent: '📖 ' + name, title: 'Filtri götür',
+      onclick: () => { state.source = null; render(); } }));
+  }
+  if (state.star) active.unshift(el('button', { type: 'button', className: 'tag on', textContent: '★ ulduzlu', title: 'Filtri götür',
+    onclick: () => { state.star = false; render(); } }));
+  $('#active-tags').replaceChildren(...active);
 
   const counts = tagCounts(state.type);
-  $('#active-tags').replaceChildren(...[...state.tags].map(t => tagChip(t, { on: true })));
   $('#tag-cloud').replaceChildren(...(counts.length
     ? counts.map(([t, n]) => tagChip(t, { count: n, on: state.tags.has(t) }))
     : [el('span', { className: 'muted', textContent: 'Hələ teq yoxdur.' })]));
-  $('#tag-suggestions').replaceChildren(...counts.map(([t]) => el('option', { value: t })));
 
-  const words = fold(state.query).split(/\s+/).filter(Boolean);
+  const empty = $('#empty');
+  if (state.view === 'sources') {
+    $('#result-info').textContent = '';
+    const n = renderSources();
+    empty.hidden = n > 0;
+    empty.textContent = 'Hələ mənbə yazılmış qeyd yoxdur.';
+    return;
+  }
+
+  const words = searchWords();
   const rows = filtered();
-  listEl.replaceChildren(...rows.map(it => renderItem(it, words)));
+  $('#list').replaceChildren(...rows.map(it => renderItem(it, words)));
 
   const total = all.filter(i => i.type === state.type).length;
-  const filtering = words.length || state.tags.size || (state.type === 'quote' && state.used !== 'all');
+  const filtering = words.length || state.tags.size || state.source || state.star || (state.type === 'quote' && state.used !== 'all');
   $('#result-info').textContent = filtering ? `${rows.length} nəticə (cəmi ${total})` : '';
-  const empty = $('#empty');
   empty.hidden = rows.length > 0;
   empty.textContent = total === 0
     ? (state.type === 'fact' ? 'Hələ fakt yoxdur. “+” ilə ilkini əlavə edin.' : 'Hələ material yoxdur. Kitabdan bir parça əlavə edin.')
     : 'Heç nə tapılmadı.';
 }
 
-function renderItem(it, words) {
+function renderItem(it, words = [], { inDialog = false } = {}) {
   const li = el('li', { className: 'item ' + it.type, tabIndex: 0 });
-  li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
+
+  li.append(el('button', {
+    type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
+    title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
+    onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
+  }));
+  li.append(el('p', { className: 'text' }, textWithCloze(it.text, words)));
+  if (it.answer) li.append(el('p', { className: 'answer' }, el('span', { className: 'muted', textContent: 'Cavab: ' }), highlighted(it.answer, words)));
 
   const meta = [];
   if (it.source) meta.push(it.source);
@@ -186,61 +256,159 @@ function renderItem(it, words) {
   if (it.page) meta.push('s. ' + it.page);
   const metaEl = el('div', { className: 'meta' });
   if (meta.length) metaEl.append(highlighted(meta.join(' · '), words));
-  if (it.type === 'quote' && it.used) metaEl.append(meta.length ? ' · ' : '', el('span', { className: 'badge-used', textContent: '✓ sualda istifadə olunub' }));
+  const badges = [];
+  if (it.type === 'quote' && it.used) badges.push(el('span', { className: 'badge-used', textContent: '✓ sualda istifadə olunub' }));
+  if (it.learn && isCard(it)) badges.push(el('span', { className: 'badge-learn', textContent: '↻ təkrarlanmalı' }));
+  for (const b of badges) metaEl.append(metaEl.childNodes.length ? ' · ' : '', b);
   if (metaEl.childNodes.length) li.append(metaEl);
 
   if (it.note) li.append(el('p', { className: 'note' }, highlighted(it.note, words)));
+  if (it.images?.length) li.append(el('div', { className: 'thumbs' },
+    ...it.images.map(p => thumb(p, { onclick: e => { e.stopPropagation(); openLightbox(p); } }))));
   if (it.tags?.length) li.append(el('div', { className: 'tags' }, ...it.tags.map(t => tagChip(t, { on: state.tags.has(t) }))));
 
-  li.addEventListener('click', () => openEditor(it));
-  li.addEventListener('keydown', e => { if (e.key === 'Enter') openEditor(it); });
+  const open = () => { if (inDialog) $('#random-dialog').close(); openEditor(it); };
+  li.addEventListener('click', open);
+  li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) open(); });
   return li;
+}
+
+// ---------- Sources / books view ----------
+const latestFromSource = key => live()
+  .filter(i => i.type === state.type && sourceKey(i) === key)
+  .sort((a, b) => b.created - a.created)[0];
+
+function renderSources() {
+  const groups = new Map();
+  for (const it of live()) {
+    if (it.type !== state.type || !it.source?.trim()) continue;
+    const k = sourceKey(it);
+    const g = groups.get(k) || { key: k, name: it.source.trim(), authors: new Set(), n: 0, last: 0 };
+    if (it.author?.trim()) g.authors.add(it.author.trim());
+    g.n++;
+    g.last = Math.max(g.last, it.created || 0);
+    groups.set(k, g);
+  }
+  const words = searchWords();
+  const rows = [...groups.values()]
+    .filter(g => words.every(w => fold(g.name + ' ' + [...g.authors].join(' ')).includes(w)))
+    .sort((a, b) => b.last - a.last);
+  $('#list').replaceChildren(...rows.map(g => el('li', {
+    className: 'item source-row', tabIndex: 0,
+    onclick: () => { state.source = g.key; state.view = 'list'; render(); },
+  },
+    el('div', { className: 'source-name' }, '📖 ', highlighted(g.name, words)),
+    el('div', { className: 'meta' }, [...g.authors].join(', ') + (g.authors.size ? ' · ' : '') + `${g.n} qeyd`),
+    state.type === 'quote' ? el('button', {
+      type: 'button', className: 'small add-from', textContent: '+ Bu kitabdan',
+      onclick: e => { e.stopPropagation(); const l = latestFromSource(g.key); openEditor(null, { source: l.source, author: l.author }); },
+    }) : null,
+  )));
+  return rows.length;
 }
 
 // ---------- Editor ----------
 const dialog = $('#editor');
 const form = $('#form');
 let editingId = null;
+let draftImages = [];
 
-function openEditor(it = null) {
+function openEditor(it = null, prefill = null) {
   editingId = it?.id ?? null;
   const type = it?.type ?? state.type;
   form.dataset.type = type;
   $('#form-title').textContent = (it ? 'Redaktə: ' : 'Yeni ') + (type === 'fact' ? 'fakt' : 'material');
   form.querySelectorAll('[data-only]').forEach(n => { n.hidden = n.dataset.only !== type; });
+
+  // A new record starts from the book being viewed, or for quotes from the last book used.
+  let pre = prefill;
+  let lastPage = '';
+  if (!it && !pre && state.source) {
+    const l = latestFromSource(state.source);
+    if (l) pre = { source: l.source, author: l.author };
+  }
+  if (!it && !pre && type === 'quote') {
+    const last = live().filter(i => i.type === 'quote').sort((a, b) => b.created - a.created)[0];
+    if (last?.source) { pre = { source: last.source, author: last.author }; lastPage = last.page || ''; }
+  }
+
   form.text.value = it?.text ?? '';
-  form.source.value = it?.source ?? '';
-  form.author.value = it?.author ?? '';
+  form.answer.value = it?.answer ?? '';
+  form.source.value = it?.source ?? pre?.source ?? '';
+  form.author.value = it?.author ?? pre?.author ?? '';
   form.page.value = it?.page ?? '';
+  form.page.placeholder = lastPage ? `əvvəlki: ${lastPage}` : '';
   form.tags.value = (it?.tags ?? [...state.tags]).join(', ');
   form.note.value = it?.note ?? '';
   form.used.checked = !!it?.used;
+  form.star.checked = it ? !!it.star : state.star;
+  $('#prefill-note').hidden = !(!it && pre?.source);
   $('#btn-delete').hidden = !it;
+  draftImages = [...(it?.images ?? [])];
+  renderDraftImages();
+  $('#similar').hidden = true;
+
+  $('#tag-suggestions').replaceChildren(...tagCounts().map(([t]) => el('option', { value: t })));
+  const sources = new Map();
+  for (const i of live()) if (i.type === type && i.source?.trim()) sources.set(sourceKey(i), i.source.trim());
+  $('#source-suggestions').replaceChildren(...[...sources.values()].map(s => el('option', { value: s })));
+
   dialog.showModal();
+  dialog.scrollTop = 0;
   if (!it) form.text.focus();
 }
+
+$('#btn-clear-prefill').addEventListener('click', () => {
+  form.source.value = form.author.value = '';
+  form.page.placeholder = '';
+  $('#prefill-note').hidden = true;
+  form.source.focus();
+});
+
+function renderDraftImages() {
+  $('#draft-images').replaceChildren(...draftImages.map(p => el('div', { className: 'draft-img' },
+    thumb(p, { onclick: () => openLightbox(p) }),
+    el('button', { type: 'button', className: 'remove', textContent: '×', title: 'Şəkli götür',
+      onclick: () => { draftImages = draftImages.filter(x => x !== p); renderDraftImages(); } }),
+  )));
+}
+
+$('#image-input').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  const label = $('#image-label');
+  label.textContent = 'Hazırlanır…';
+  try {
+    for (const f of files) draftImages.push(await addImage(f));
+  } catch {
+    alert('Şəkil oxunmadı.');
+  }
+  label.textContent = '🖼 Şəkil əlavə et';
+  renderDraftImages();
+});
 
 function submitEditor() {
   const text = form.text.value.trim();
   if (!text) { form.text.focus(); return; }
   const type = form.dataset.type;
-  const now = Date.now();
   const data = {
     text,
     source: form.source.value.trim(),
     tags: parseTags(form.tags.value),
     note: form.note.value.trim(),
-    updated: now,
+    star: form.star.checked,
+    images: draftImages,
   };
+  if (type === 'fact') data.answer = form.answer.value.trim();
   if (type === 'quote') Object.assign(data, {
     author: form.author.value.trim(),
     page: form.page.value.trim(),
     used: form.used.checked,
   });
   // Look the record up by id: a sync may have replaced the object meanwhile.
-  const cur = editingId && items.find(i => i.id === editingId);
-  if (cur) Object.assign(cur, data);
-  else items.push({ id: newId(), type, created: now, ...data });
+  const cur = editingId && byId(editingId);
+  if (cur) touch(cur, data);
+  else items.push({ id: newId(), type, created: Date.now(), updated: Date.now(), ...data });
   dialog.close();
   changed();
 }
@@ -249,7 +417,7 @@ form.addEventListener('submit', e => { e.preventDefault(); submitEditor(); });
 form.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submitEditor(); });
 $('#btn-cancel').addEventListener('click', () => dialog.close());
 $('#btn-delete').addEventListener('click', () => {
-  const cur = items.find(i => i.id === editingId);
+  const cur = byId(editingId);
   if (!cur || !confirm('Bu qeyd silinsin?')) return;
   // Keep only a tombstone so other devices learn about the deletion.
   for (const k of Object.keys(cur)) if (!['id', 'type', 'created'].includes(k)) delete cur[k];
@@ -258,19 +426,122 @@ $('#btn-delete').addEventListener('click', () => {
   changed();
 });
 
+// ---------- Duplicate warning ----------
+const words3 = s => new Set(fold(plainText(s)).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3));
+
+function findSimilar(text, type, exceptId) {
+  const a = words3(text);
+  if (a.size < 3) return [];
+  const out = [];
+  for (const it of live()) {
+    if (it.type !== type || it.id === exceptId) continue;
+    const b = words3(it.text);
+    if (b.size < 3) continue;
+    let common = 0;
+    for (const w of a) if (b.has(w)) common++;
+    const score = common / Math.min(a.size, b.size);
+    if (score >= 0.75) out.push([score, it]);
+  }
+  return out.sort((x, y) => y[0] - x[0]).slice(0, 2).map(x => x[1]);
+}
+
+let similarTimer = null;
+function checkSimilar() {
+  clearTimeout(similarTimer);
+  similarTimer = setTimeout(() => {
+    const box = $('#similar');
+    const found = findSimilar(form.text.value, form.dataset.type, editingId);
+    box.hidden = !found.length;
+    box.replaceChildren(
+      el('b', { textContent: '⚠ Oxşar qeyd artıq var:' }),
+      ...found.map(it => {
+        const t = plainText(it.text);
+        return el('div', { className: 'similar-item', textContent: '«' + t.slice(0, 140) + (t.length > 140 ? '…' : '') + '»' });
+      }),
+    );
+  }, 250);
+}
+form.text.addEventListener('input', checkSimilar);
+
+// ---------- Tag manager ----------
+const tagDialog = $('#tag-dialog');
+function renderTagManager() {
+  const rows = tagCounts();
+  $('#tag-rows').replaceChildren(...(rows.length ? rows.map(([t, n]) => {
+    const input = el('input', { type: 'text', value: t, ariaLabel: 'Teqin adı' });
+    input.addEventListener('change', () => {
+      const to = normTag(input.value);
+      if (!to || to === t) { input.value = t; return; }
+      const merging = tagCounts().some(([x]) => x === to);
+      if (merging && !confirm(`“${to}” teqi artıq var. “${t}” onunla birləşdirilsin?`)) { input.value = t; return; }
+      renameTag(t, to);
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    return el('div', { className: 'tag-row' },
+      el('span', { className: 'muted', textContent: '#' }), input,
+      el('span', { className: 'muted', textContent: n }),
+      el('button', { type: 'button', className: 'danger small', textContent: 'Sil',
+        onclick: () => { if (confirm(`“${t}” teqi ${n} qeyddən götürülsün? Qeydlərin özü qalacaq.`)) renameTag(t, null); } }),
+    );
+  }) : [el('p', { className: 'muted', textContent: 'Hələ teq yoxdur.' })]));
+}
+
+// Rename (merging into an existing tag), or remove when `to` is null.
+function renameTag(from, to) {
+  for (const it of live()) {
+    if (!it.tags?.includes(from)) continue;
+    const tags = it.tags.flatMap(x => (x === from ? (to ? [to] : []) : [x]));
+    touch(it, { tags: [...new Set(tags)] });
+  }
+  if (state.tags.delete(from) && to) state.tags.add(to);
+  changed();
+  renderTagManager();
+}
+
+$('#btn-tags').addEventListener('click', () => { renderTagManager(); tagDialog.showModal(); });
+$('#btn-tags-close').addEventListener('click', () => tagDialog.close());
+
+// ---------- Random fact ----------
+const randomDialog = $('#random-dialog');
+let randomPool = [];
+let randomLast = null;
+function showRandom(keep) {
+  let it = keep;
+  if (!it) {
+    const pool = randomPool.length > 1 ? randomPool.filter(i => i !== randomLast) : randomPool;
+    it = pool[Math.floor(Math.random() * pool.length)];
+  }
+  randomLast = it;
+  $('#random-body').replaceChildren(el('ul', { className: 'list' }, renderItem(it, [], { inDialog: true })));
+}
+$('#btn-random').addEventListener('click', () => {
+  randomPool = filtered();
+  if (!randomPool.length) { alert('Göstərmək üçün qeyd yoxdur.'); return; }
+  showRandom();
+  randomDialog.showModal();
+});
+$('#btn-random-next').addEventListener('click', () => showRandom());
+$('#btn-random-close').addEventListener('click', () => randomDialog.close());
+
 // ---------- Toolbar ----------
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  if (state.type === b.dataset.type) return;
   state.type = b.dataset.type;
   state.tags.clear();
+  state.source = null;
+  state.view = 'list';
   render();
 }));
 $('#search').addEventListener('input', e => { state.query = e.target.value; render(); });
 $('#filter-used').addEventListener('change', e => { state.used = e.target.value; render(); });
-$('#btn-add').addEventListener('click', () => openEditor());
+$('#btn-star').addEventListener('click', () => { state.star = !state.star; render(); });
+$('#btn-sources').addEventListener('click', () => { state.view = state.view === 'sources' ? 'list' : 'sources'; render(); });
+$('#btn-add').addEventListener('click', () => openEditor(null));
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+  if (state.type === 'review') { reviewKey(e); return; }
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); }
-  if (e.key === 'n') { e.preventDefault(); openEditor(); }
+  if (e.key === 'n') { e.preventDefault(); openEditor(null); }
 });
 
 // ---------- Backup file ----------
@@ -296,189 +567,3 @@ $('#file-import').addEventListener('change', async e => {
     alert('Bu fayl oxunmadı. “Yedəklə” ilə yüklənmiş JSON faylı seçin.');
   }
 });
-
-// ---------- GitHub sync ----------
-// Records live in data.json in the user's own private repository.
-// The token stays on this device (localStorage) and is sent only to api.github.com.
-const DATA_PATH = 'data.json';
-let syncCfg = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); // { repo: 'owner/name', token }
-let syncTimer = null, syncRunning = false, syncAgain = false;
-
-function b64encode(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-function b64decode(b64) {
-  const bin = atob(b64.replace(/\s/g, ''));
-  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-}
-
-async function gh(path, { method = 'GET', body, cfg = syncCfg } = {}) {
-  const res = await fetch(`https://api.github.com/repos/${cfg.repo}${path}`, {
-    method,
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${cfg.token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  return res;
-}
-
-function httpError(res) {
-  const msg = {
-    401: 'Token yanlışdır və ya vaxtı bitib',
-    403: 'Tokenin bu repoya yazmaq icazəsi yoxdur',
-    404: 'Repo tapılmadı (adı və ya token icazəsi yanlışdır)',
-  }[res.status] || `GitHub xətası ${res.status}`;
-  return new Error(msg);
-}
-
-async function fetchRemote() {
-  const res = await gh(`/contents/${DATA_PATH}`);
-  if (res.status === 404) return { items: [], sha: null };
-  if (!res.ok) throw httpError(res);
-  const meta = await res.json();
-  let b64 = meta.encoding === 'base64' ? meta.content : '';
-  if (!b64) { // files over 1 MB come without content here
-    const blob = await gh(`/git/blobs/${meta.sha}`);
-    if (!blob.ok) throw httpError(blob);
-    b64 = (await blob.json()).content;
-  }
-  return { items: JSON.parse(b64decode(b64)).items || [], sha: meta.sha };
-}
-
-// Returns the new sha, or null if someone else wrote first (sha mismatch).
-async function pushRemote(list, sha) {
-  const res = await gh(`/contents/${DATA_PATH}`, {
-    method: 'PUT',
-    body: {
-      message: `Yeniləmə: ${list.filter(i => !i.deleted).length} qeyd`,
-      content: b64encode(JSON.stringify({ version: 1, items: list }, null, 1)),
-      ...(sha ? { sha } : {}),
-    },
-  });
-  if (res.status === 409 || res.status === 422) return null;
-  if (!res.ok) throw httpError(res);
-  return (await res.json()).content.sha;
-}
-
-const canon = list => JSON.stringify([...list].sort((a, b) => (a.id < b.id ? -1 : 1)));
-
-async function runSync() {
-  if (!syncCfg) return;
-  if (syncRunning) { syncAgain = true; return; }
-  if (!navigator.onLine) { setSyncStatus('offline'); return; }
-  syncRunning = true;
-  setSyncStatus('busy');
-  try {
-    for (let attempt = 0; ; attempt++) {
-      const remote = await fetchRemote();
-      items = mergeItems(items, remote.items);
-      saveLocal();
-      render();
-      if (canon(items) === canon(remote.items)) break;      // nothing new to send
-      if (await pushRemote(items, remote.sha)) break;
-      if (attempt >= 3) throw new Error('Başqa cihazla toqquşma, sonra yenidən cəhd ediləcək');
-    }
-    localStorage.setItem(SYNC_KEY + '.last', Date.now());
-    setSyncStatus('ok');
-  } catch (err) {
-    setSyncStatus('error', err.message);
-  } finally {
-    syncRunning = false;
-    if (syncAgain) { syncAgain = false; runSync(); }
-  }
-}
-
-function scheduleSync(delay = 1500) {
-  if (!syncCfg) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(runSync, delay);
-}
-
-function setSyncStatus(kind, detail = '') {
-  const btn = $('#btn-sync');
-  const last = +localStorage.getItem(SYNC_KEY + '.last') || 0;
-  const time = last ? new Date(last).toLocaleTimeString('az', { hour: '2-digit', minute: '2-digit' }) : '';
-  const text = {
-    off: 'Sinxron deyil',
-    busy: 'Sinxronlaşır…',
-    ok: `Sinxron ✓ ${time}`,
-    offline: 'Offline',
-    error: 'Sinxron xətası',
-  }[kind];
-  btn.textContent = text;
-  btn.dataset.state = kind;
-  btn.title = detail || text;
-  const msg = $('#sync-msg');
-  msg.textContent = kind === 'error' ? detail : (kind === 'ok' ? `Qoşulub. Son sinxronizasiya: ${time}` : '');
-  msg.classList.toggle('ok', kind === 'ok');
-  $('#storage-note').textContent = syncCfg
-    ? `Qeydlər GitHub-da (${syncCfg.repo}) saxlanılır və cihazlar arasında sinxronlaşır.`
-    : 'Qeydlər yalnız bu brauzerdə saxlanılır. Sinxronizasiyanı qoşun və ya vaxtaşırı yedəkləyin.';
-}
-
-// Settings dialog
-const syncDialog = $('#sync-dialog');
-const syncForm = $('#sync-form');
-$('#btn-sync').addEventListener('click', () => {
-  syncForm.repo.value = syncCfg?.repo ?? '';
-  syncForm.token.value = syncCfg?.token ?? '';
-  $('#btn-sync-off').hidden = !syncCfg;
-  $('#btn-sync-now').hidden = !syncCfg;
-  syncDialog.showModal();
-});
-$('#btn-sync-close').addEventListener('click', () => syncDialog.close());
-$('#btn-sync-now').addEventListener('click', () => runSync());
-$('#btn-sync-off').addEventListener('click', () => {
-  if (!confirm('Bu cihazda sinxronizasiya söndürülsün? Qeydlər bu cihazda qalacaq.')) return;
-  syncCfg = null;
-  localStorage.removeItem(SYNC_KEY);
-  setSyncStatus('off');
-  syncDialog.close();
-});
-syncForm.addEventListener('submit', async e => {
-  e.preventDefault();
-  const repo = syncForm.repo.value.trim()
-    .replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, '');
-  const token = syncForm.token.value.trim();
-  const msg = $('#sync-msg');
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { msg.textContent = 'Repo “istifadəçi/ad” formatında olmalıdır.'; return; }
-  msg.classList.remove('ok');
-  msg.textContent = 'Yoxlanılır…';
-  try {
-    const res = await gh('', { cfg: { repo, token } });
-    if (!res.ok) throw httpError(res);
-    const info = await res.json();
-    if (!info.private) throw new Error('Bu repo public-dir: qeydləriniz hamıya görünər. Private repo seçin.');
-    if (info.permissions && !info.permissions.push) throw new Error('Tokenin bu repoya yazmaq icazəsi yoxdur (Contents: Read and write).');
-    syncCfg = { repo, token };
-    localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
-    $('#btn-sync-off').hidden = false;
-    $('#btn-sync-now').hidden = false;
-    await runSync();
-  } catch (err) {
-    msg.classList.remove('ok');
-    msg.textContent = err.message === 'Failed to fetch' ? 'İnternet bağlantısı yoxdur.' : err.message;
-  }
-});
-
-// Sync when the app comes back to the foreground or goes online.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(200); });
-window.addEventListener('online', () => scheduleSync(200));
-window.addEventListener('offline', () => syncCfg && setSyncStatus('offline'));
-
-// ---------- Offline / installable app ----------
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-
-render();
-setSyncStatus(syncCfg ? 'busy' : 'off');
-if (syncCfg) runSync();

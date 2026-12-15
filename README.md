@@ -1,12 +1,30 @@
 # Yaddaş dəftəri
 
-İntellektual oyunlar üçün şəxsi qeyd dəftəri:
+İntellektual oyunlar üçün şəxsi qeyd dəftəri. Sayt: https://alizadamuhammed.github.io/yaddas/
 
-- **Faktlar**: yadda saxlamaq istədiyiniz faktlar, mənbə və teqlərlə.
-- **Sual materialı**: kitablardan və başqa mənbələrdən cümlələr və parçalar. Müəllif, səhifə, sual ideyası yazmaq və "sualda istifadə olunub" işarəsi qoymaq olur.
-- Axtarış mətndə, mənbədə, qeyddə və teqlərdə işləyir. Azərbaycan hərflərinə həssas deyil: `seher` yazsanız, `şəhər` də tapılır.
-- Teqə klikləyəndə siyahı həmin teqə görə süzülür. Bir neçə teq seçəndə hamısı olan qeydlər qalır.
-- Qısayollar: `/` axtarış, `n` yeni qeyd, `Ctrl+Enter` yadda saxla.
+## Bölmələr
+
+- **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
+  Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir. Mətndə bir hissəni `[[ ]]` içinə alsanız, təkrarda o hissə gizlənir.
+- **Materiallar**: kitablardan cümlələr və parçalar. Kitab, müəllif, səhifə və sual ideyası yazılır. "Sualda istifadə olunub" işarəsi qoymaq olur.
+- **Təkrar**: kartlar qarışıq sıra ilə gəlir. Ekrana toxunanda cavab açılır, sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz.
+  "Bilmirdim" dediklərinizin hamısı **Bilmədiklərim** siyahısına düşür. Sonra bilsəniz, oradan çıxır.
+
+## Rahatlıqlar
+
+- **📷 Şəkildən mətn**: kitab səhifəsinin şəklini çəkirsiniz, mətn özü tanınır. Lazım olan hissəni seçib götürürsünüz.
+  Dillər: Azərbaycan, Rus, İngilis, Türk. Hər dilin faylı ilk istifadədə bir dəfə yüklənir.
+- **Eyni kitabdan ardıcıl əlavə**: yeni material əvvəlki kitabın adı və müəllifi ilə açılır, əvvəlki səhifə də göstərilir.
+- **📚 Kitablar / Mənbələr**: qeydlər mənbəyə görə qruplaşır. Bir kitaba klikləsəniz, ondan yazdıqlarınızın hamısını görürsünüz.
+- **Təkrar xəbərdarlığı**: yazdığınız mətnə oxşar qeyd artıq varsa, yazarkən xəbərdarlıq çıxır.
+- **# Teqlər**: teqin adını dəyişmək, iki teqi birləşdirmək və teqi silmək olur.
+- **★ Ulduz**: vacib qeydləri işarələmək, yalnız onları göstərmək və təkrar etmək olur.
+- **🎲 Təsadüfi**: hazırkı siyahıdan təsadüfi bir qeyd göstərir.
+- **Şəkillər**: hər qeydə şəkil əlavə etmək olur. Şəkillər kiçildilir və private repoda saxlanılır.
+- **Axtarış** Azərbaycan hərflərini tələb etmir: `seher` yazsanız, `şəhər` də tapılır.
+- **Qısayollar**:
+  - `/` axtarış, `n` yeni qeyd, `Ctrl+Enter` yadda saxla.
+  - Təkrarda `boşluq` cavabı göstərir, `1` "Bilmirdim", `2` "Bilirdim" deməkdir.
 
 ## Məlumatlar harada saxlanılır
 
@@ -27,7 +45,9 @@ Qurmaq üçün:
 Proqram açılanda, ona qayıdanda və hər dəyişiklikdən 1–2 saniyə sonra öz-özünə sinxronlaşır.
 Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da qalır, yəni hər dəyişikliyin köhnə versiyasına qayıtmaq olar.
 
-**Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür.
+**Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür. Bu faylda şəkillər yoxdur, şəkillər yalnız GitHub reposunda saxlanılır.
+
+Şəkillər `yaddas-data` reposunun `images/` qovluğuna yazılır.
 
 ## Telefona proqram kimi qoymaq
 
