@@ -69,6 +69,20 @@ function fold(s) {
   return out;
 }
 
+// Every tag gets its own colour (a hue); common topics have fixed ones, the rest come from the name.
+const TAG_HUES = {
+  'şəxs': 212, 'yer': 140, 'coğrafiya': 172, 'ifadə': 272, 'ədəbiyyat': 28, 'tarix': 4, 'hadisə': 348,
+  'idman': 96, 'mifologiya': 300, 'rəssamlıq': 322, 'incəsənət': 322, 'musiqi': 250, 'kino': 190, 'elm': 200,
+  'yemək': 42, 'əşya': 58, 'din': 36, 'siyasət': 0, 'texnika': 225, 'biologiya': 120, 'dil': 285,
+};
+function tagHue(t) {
+  if (t in TAG_HUES) return TAG_HUES[t];
+  let h = 0;
+  for (const ch of t) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+const tagStyle = t => `--h:${tagHue(t)}`;
+
 const normTag = t => String(t).trim().replace(/^#/, '').toLocaleLowerCase('az');
 function parseTags(s) {
   const seen = new Set();
@@ -145,7 +159,7 @@ function linkEl(u) {
 
 // ---------- State ----------
 const state = {
-  type: 'fact',          // 'fact' | 'quote' | 'question' | 'draft' | 'review' | 'books'
+  type: 'home',          // 'home' | 'fact' | 'quote' | 'question' | 'draft' | 'review' | 'books'
   query: '',
   tags: new Set(),       // active tag filters (AND)
   source: null,          // active source/book filter (folded name)
@@ -214,7 +228,7 @@ function tagCounts(type) {
 
 // ---------- Rendering ----------
 function tagChip(t, { count, on } = {}) {
-  const chip = el('button', { type: 'button', className: 'tag' + (on ? ' on' : ''), textContent: '#' + t });
+  const chip = el('button', { type: 'button', className: 'tag' + (on ? ' on' : ''), textContent: '#' + t, style: tagStyle(t) });
   if (count != null) chip.append(el('small', { textContent: count }));
   if (on) chip.title = 'Filtri götür';
   chip.addEventListener('click', e => { e.stopPropagation(); toggleTag(t); });
@@ -223,6 +237,7 @@ function tagChip(t, { count, on } = {}) {
 
 function toggleTag(t) {
   if (state.type === 'review') return;
+  if (!['fact', 'quote', 'question'].includes(state.type)) { state.type = 'fact'; window.scrollTo(0, 0); }
   state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
   state.view = 'list';
   $('#random-dialog').open && $('#random-dialog').close();
@@ -235,18 +250,23 @@ function render() {
   const isReview = state.type === 'review';
   const isBooks = state.type === 'books';
   const isDrafts = state.type === 'draft';
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
-  $('#count-fact').textContent = all.filter(i => i.type === 'fact').length;
-  $('#count-quote').textContent = all.filter(i => i.type === 'quote').length;
+  const isHome = state.type === 'home';
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
+  $('#page-title').textContent = PAGE_TITLE[state.type];
+  document.title = isHome ? 'Yaddaş dəftəri' : `${PAGE_TITLE[state.type]} · Yaddaş`;
   $('#count-review').textContent = all.filter(i => i.learn && isCard(i)).length || '';
-  $('#count-books').textContent = all.filter(i => i.type === 'book').length;
-  $('#count-question').textContent = all.filter(i => i.type === 'question').length;
-  $('#count-draft').textContent = all.filter(i => i.type === 'draft' && !draftDone(i)).length || '';
+  $('#count-books').textContent = all.filter(i => i.type === 'book').length || '';
+  const openDrafts = all.filter(i => i.type === 'draft' && !draftDone(i)).length;
+  $('#count-draft').textContent = openDrafts || '';
+  $('#menu-dot').hidden = !openDrafts;
 
-  $('#browse').hidden = isReview || isBooks || isDrafts;
+  $('#browse').hidden = isReview || isBooks || isDrafts || isHome;
+  $('#home').hidden = !isHome;
   $('#review').hidden = !isReview;
   $('#library').hidden = !isBooks;
   $('#drafts').hidden = !isDrafts;
+  document.body.dataset.page = state.type;
+  if (isHome) { renderHome(); return; }
   if (isReview) { renderReview(); return; }
   if (isBooks) { renderLibrary(); return; }
   if (isDrafts) { renderDrafts(); return; }
@@ -257,7 +277,8 @@ function render() {
   if (state.type === 'question' && state.view === 'sources') state.view = 'list';
   $('#btn-star').classList.toggle('on', state.star);
   $('#btn-answers').hidden = state.type !== 'fact' || state.view === 'sources';
-  $('#btn-answers').textContent = state.showAnswers ? '🙈 Cavabları gizlət' : '👁 Cavabları göstər';
+  $('#btn-answers').textContent = state.showAnswers ? '🙈' : '👁';
+  $('#btn-answers').title = state.showAnswers ? 'Cavabları gizlət' : 'Cavabları göstər';
   $('#btn-answers').classList.toggle('on', state.showAnswers);
   $('#sort').value = state.sort;
   $('#sort').hidden = $('#btn-shuffle').hidden = state.view === 'sources';
@@ -296,7 +317,13 @@ function render() {
   const total = all.filter(i => i.type === state.type).length;
   const filtering = words.length || state.tags.size || state.source || state.star || (state.type === 'quote' && state.used !== 'all')
     || (state.type === 'question' && (state.qtype !== 'all' || state.qstatus !== 'all'));
-  $('#result-info').textContent = filtering ? `${rows.length} nəticə (cəmi ${total})` : '';
+  $('#result-info').textContent = filtering ? `${rows.length} nəticə · cəmi ${total}` : `${total} ${COUNT_WORD[state.type]}`;
+  const nFilters = state.tags.size + (state.source ? 1 : 0) + (state.star ? 1 : 0)
+    + (state.type === 'quote' && state.used !== 'all') + (state.type === 'question' && state.qtype !== 'all') + (state.type === 'question' && state.qstatus !== 'all');
+  $('#filter-count').textContent = nFilters;
+  $('#filter-count').hidden = !nFilters;
+  $('#btn-filter').classList.toggle('on', nFilters > 0 || state.sort !== 'new');
+  $('#btn-filter-show').textContent = `${rows.length} nəticəni göstər`;
   empty.hidden = rows.length > 0;
   empty.textContent = total === 0
     ? ({ fact: 'Hələ fakt yoxdur. “+” ilə ilkini əlavə edin.', quote: 'Hələ material yoxdur. Kitabdan bir parça əlavə edin.',
@@ -308,6 +335,7 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   if (it.type === 'question' && mode !== 'related') return renderQuestion(it, words, { inDialog });
   const li = el('li', { className: 'item ' + it.type, tabIndex: 0 });
   li.dataset.id = it.id;
+  if (it.tags?.length) { li.classList.add('tinted'); li.style = tagStyle(it.tags[0]); }
   const inView = mode === 'view' || mode === 'related';
 
   if (!inView) li.append(el('button', {
@@ -410,6 +438,7 @@ function openEditor(it = null, prefill = null) {
   editingId = it?.id ?? null;
   fromDraftId = prefill?.fromDraft ?? null;
   const type = it?.type ?? prefill?.type ?? (state.type === 'quote' ? 'quote' : 'fact');
+  if (prefill && Object.keys(prefill).length === 1 && prefill.type) prefill = null;   // only the type: behave like “+”
   form.dataset.type = type;
   draftBook = it?.bookId ? { bookId: it.bookId, bookPage: it.bookPage } : prefill?.bookId ? { bookId: prefill.bookId, bookPage: prefill.bookPage } : null;
   $('#form-title').textContent = (it ? 'Redaktə: ' : 'Yeni ') + (type === 'fact' ? 'fakt' : 'material');
@@ -723,14 +752,14 @@ function setupTagPick(input) {
   function draw() {
     const cur = get();
     chosen.replaceChildren(...(cur.length
-      ? cur.map(t => el('button', { type: 'button', className: 'tag on', textContent: '#' + t + ' ✕', title: 'Götür', onclick: () => toggle(t) }))
+      ? cur.map(t => el('button', { type: 'button', className: 'tag on', textContent: '#' + t + ' ✕', title: 'Götür', style: tagStyle(t), onclick: () => toggle(t) }))
       : [el('span', { className: 'muted', textContent: 'Teq seçilməyib' })]));
     const q = fold(search.value.trim());
     const counts = tagCounts();
     const shown = counts.filter(([t]) => !q || fold(t).includes(q));
     all.replaceChildren(...(shown.length
       ? shown.map(([t, n]) => el('button', {
-          type: 'button', className: 'tag' + (cur.includes(t) ? ' on' : ''), onclick: () => toggle(t),
+          type: 'button', className: 'tag' + (cur.includes(t) ? ' on' : ''), style: tagStyle(t), onclick: () => toggle(t),
         }, '#' + t, el('small', { textContent: n })))
       : [el('span', { className: 'muted', textContent: counts.length ? 'Belə teq yoxdur.' : 'Hələ teq yoxdur.' })]));
     const typed = normTag(search.value.split(/[,;]/)[0] || '');
@@ -815,15 +844,45 @@ $('#btn-random').addEventListener('click', () => {
 $('#btn-random-next').addEventListener('click', () => showRandom());
 $('#btn-random-close').addEventListener('click', () => randomDialog.close());
 
-// ---------- Toolbar ----------
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-  if (state.type === b.dataset.type) return;
-  state.type = b.dataset.type;
+// ---------- Navigation ----------
+const PAGE_TITLE = { home: 'Bu gün', fact: 'Faktlar', quote: 'Materiallar', question: 'Suallarım', review: 'Təkrar', draft: 'Qaralama', books: 'Kitablar' };
+const COUNT_WORD = { fact: 'fakt', quote: 'material', question: 'sual' };
+function go(type) {
+  if (state.type === type) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  state.type = type;
   state.tags.clear();
   state.source = null;
   state.view = 'list';
   render();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.type)));
+
+const menuSheet = $('#menu-sheet');
+$('#btn-menu').addEventListener('click', () => menuSheet.showModal());
+$('#btn-menu-close').addEventListener('click', () => menuSheet.close());
+menuSheet.querySelectorAll('.menu-item').forEach(b => b.addEventListener('click', () => {
+  menuSheet.close();
+  const to = b.dataset.go;
+  if (to === 'tags') $('#btn-tags').click();
+  else if (to !== 'settings') go(to);   // settings: sync.js opens it on the same click
 }));
+
+// ---------- Filter sheet ----------
+const filterSheet = $('#filter-sheet');
+$('#btn-filter').addEventListener('click', () => { render(); filterSheet.showModal(); });
+$('#btn-filter-close').addEventListener('click', () => filterSheet.close());
+$('#btn-filter-show').addEventListener('click', () => filterSheet.close());
+$('#btn-filter-clear').addEventListener('click', () => {
+  Object.assign(state, { source: null, star: false, used: 'all', qtype: 'all', qstatus: 'all', sort: 'new', view: 'list' });
+  state.tags.clear();
+  for (const id of ['filter-used', 'filter-qtype', 'filter-qstatus']) $('#' + id).value = 'all';
+  render();
+});
+// These leave the sheet: they change what the page shows.
+for (const id of ['btn-sources', 'btn-random', 'btn-tags']) $('#' + id).addEventListener('click', () => filterSheet.open && filterSheet.close(), true);
+
+// ---------- Toolbar ----------
 $('#search').addEventListener('input', e => { state.query = e.target.value; render(); });
 $('#filter-used').addEventListener('change', e => { state.used = e.target.value; render(); });
 $('#filter-qtype').addEventListener('change', e => { state.qtype = e.target.value; render(); });

@@ -2,6 +2,15 @@
 
 İntellektual oyunlar üçün şəxsi qeyd dəftəri. Sayt: https://alizadamuhammed.github.io/yaddas/
 
+## Görünüş
+
+- Aşağıda bölmələr paneli: **🏠 Bu gün · 💡 Faktlar · 📖 Materiallar · ❓ Suallar · 🔁 Təkrar**.
+  Qaralama, Kitablar, Teqlər və Ayarlar yuxarı sağdakı **☰** menyusundadır.
+- **Bu gün** (proqram açılanda): təkrarlanmalı kartlar, günün faktı, qaralama yazmaq yeri, həftənin rəqəmləri və ardıcıl günlər, tez əlavə düymələri, son qeydlər.
+- Siyahının üstündə yalnız axtarış və **⚲ Filtr** var. Sıralama, ulduzlu, teqlər, mənbələr, təsadüfi qeyd filtr pəncərəsindədir.
+- Hər teqin öz rəngi var, kartın sol kənarı da birinci teqin rəngindədir.
+- Telefonda pəncərələr aşağıdan açılır. Yuxarıdakı xətti aşağı çəkəndə bağlanır.
+
 ## Bölmələr
 
 - **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
@@ -28,7 +37,7 @@
   - Materialdan **→ Suala çevir** basanda mənbə avtomatik yazılır, material "istifadə olunub" olur.
 - **Qaralama**: ağlınıza gələni tez yazırsınız. Sonra onu Fakt, Material, NHN və ya Xəmsə sualına çevirirsiniz.
   Qaralamanın altında "✓ Fakta çevrildi" kimi qeyd qalır, ona basanda yaranan qeyd açılır.
-- **Təkrar**: yalnız sual → cavab. Ekrana toxunanda cavab açılır, sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz.
+- **Təkrar**: yalnız sual → cavab. Ekrana toxunanda kart çevrilir və cavab açılır. Sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz, ya da kartı sağa (bilirdim) və sola (bilmirdim) sürüşdürürsünüz.
   - Başlamazdan əvvəl seçirsiniz: bütün kartlar və ya Bilmədiklərim; mövzu teqləri; sual sayı; hər suala vaxt; yalnız ulduzlular.
   - Teq rejimi: **VƏ** — seçilən teqlərin hamısı olan kartlar; **VƏ YA** — ən azı biri olan kartlar.
   - Vaxt bitəndə sual "bilmədim" sayılır.

@@ -68,7 +68,41 @@ function revealCard() {
   stopTimer();
   rv.revealed = true;
   rv.revealMs = Date.now() - rv.shownAt;
+  rv.flip = true;   // play the turn-over once
   render();
+}
+
+// After the answer shows: swipe right = "Bilirdim", left = "Bilmirdim".
+function addSwipe(card) {
+  let x0 = null, dx = 0, pid = null;
+  card.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, a, img')) return;
+    x0 = e.clientX; dx = 0; pid = e.pointerId;
+    card.classList.add('dragging');
+  });
+  card.addEventListener('pointermove', e => {
+    if (x0 === null || e.pointerId !== pid) return;
+    dx = e.clientX - x0;
+    if (Math.abs(dx) > 8) card.setPointerCapture?.(pid);
+    card.style.transform = `translateX(${dx}px) rotate(${dx / 28}deg)`;
+    card.dataset.swipe = dx > 50 ? 'yes' : dx < -50 ? 'no' : '';
+  });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    card.classList.remove('dragging');
+    if (Math.abs(dx) > 90) {
+      const knew = dx > 0;
+      card.style.transform = `translateX(${knew ? 120 : -120}vw) rotate(${knew ? 18 : -18}deg)`;
+      card.style.opacity = '0';
+      setTimeout(() => answerCard(knew), 170);
+    } else {
+      card.style.transform = '';
+      card.dataset.swipe = '';
+    }
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
 }
 
 function record(knew, timeout = false) {
@@ -189,7 +223,7 @@ function reviewHomeView() {
     el('div', { className: 'setup-row col' },
       el('span', { className: 'setup-label', textContent: 'Mövzular (teqlər)' }),
       el('div', { className: 'tag-pick' }, ...[...tagN].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'az')).map(([t, c]) => el('button', {
-        type: 'button', className: 'tag' + (rvOpts.tags.includes(t) ? ' on' : ''),
+        type: 'button', className: 'tag' + (rvOpts.tags.includes(t) ? ' on' : ''), style: tagStyle(t),
         onclick: () => set({ tags: rvOpts.tags.includes(t) ? rvOpts.tags.filter(x => x !== t) : [...rvOpts.tags, t] }),
       }, '#' + t, el('small', { textContent: c })))),
       rvOpts.tags.length >= 2 ? el('div', { className: 'mode-row' },
@@ -228,7 +262,12 @@ function reviewCardView() {
   if (!it || it.deleted || !isCard(it)) { rv.i++; return rv.i < rv.queue.length ? reviewCardView() : (saveSession(), reviewSummaryView()); }
   if (!rv.revealed && rv.shownFor !== rv.i) { rv.shownFor = rv.i; rv.shownAt = Date.now(); setTimeout(startTimer); }
 
-  const card = el('div', { className: 'card' + (rv.revealed ? ' revealed' : ''), tabIndex: 0, onclick: revealCard });
+  let cls = 'card' + (rv.revealed ? ' revealed' : '');
+  if (rv.flip) { cls += ' flip'; rv.flip = false; }
+  else if (!rv.revealed && rv.enterFor !== rv.i) { cls += ' enter'; rv.enterFor = rv.i; }
+  const card = el('div', { className: cls, tabIndex: 0, onclick: revealCard });
+  if (it.tags?.length) { card.classList.add('tinted'); card.style = tagStyle(it.tags[0]); }
+  if (rv.revealed && !rv.timedOut) addSwipe(card);
   card.append(el('p', { className: 'card-q', textContent: it.text }));
   if (rv.revealed) {
     card.append(el('p', { className: 'card-a', textContent: it.answer }));
@@ -255,6 +294,7 @@ function reviewCardView() {
     el('p', { className: 'hint center', textContent: topicLabel(rv.opts) }),
     timerBar,
     card,
+    rv.revealed && !rv.timedOut ? el('p', { className: 'swipe-hint', textContent: '← sola: bilmirdim · sağa: bilirdim →' }) : null,
     rv.timedOut
       ? el('div', { className: 'answer-btns' },
           el('button', { type: 'button', className: 'big primary', textContent: 'Növbəti →', onclick: nextCard }))
@@ -277,12 +317,16 @@ function reviewSummaryView() {
   const st = sessionStats(rv.results);
   const missedIds = rv.results.filter(r => !r[1]).map(r => r[0]);
   const missed = missedIds.map(byId).filter(i => i && !i.deleted && isCard(i));
+  const cheer = !rv.results.length ? 'Heç bir kart cavablanmadı' : st.pct >= 80 ? 'Əla! 🎉' : st.pct >= 50 ? 'Yaxşı nəticə 👍' : 'Davam edin, alınacaq 💪';
   return [el('div', { className: 'card summary' },
     el('h2', { textContent: rv.results.length < rv.queue.length ? 'Dayandırıldı' : 'Bitdi!' }),
     el('p', { className: 'hint', textContent: topicLabel(rv.opts) }),
-    el('p', {}, el('span', { className: 'yes-text', textContent: `✓ Bildin: ${st.known}` }), '   ',
-      el('span', { className: 'no-text', textContent: `✗ Bilmədin: ${st.missed}` })),
-    el('p', { className: 'muted', textContent: `${st.pct}% · orta vaxt ${st.avg} san` + (rv.saved ? ' · arxivə yazıldı' : '') }),
+    el('div', { className: 'ring', style: `--p:${st.pct}` }, el('b', { textContent: `${st.pct}%` }), el('span', { textContent: 'bildiniz' })),
+    el('p', { className: 'cheer', textContent: cheer }),
+    el('div', { className: 'pills' },
+      el('span', { className: 'pill yes', textContent: `✓ Bildin: ${st.known}` }),
+      el('span', { className: 'pill no', textContent: `✗ Bilmədin: ${st.missed}` })),
+    el('p', { className: 'muted', textContent: `Orta vaxt ${st.avg} san` + (rv.saved ? ' · arxivə yazıldı' : '') }),
     el('div', { className: 'review-start' },
       missed.length ? el('button', { type: 'button', className: 'primary big', textContent: `↻ Bilmədiklərimi yenidən (${missed.length})`,
         onclick: () => startReview(missed, { ...rv.opts, count: 'all' }) }) : null,

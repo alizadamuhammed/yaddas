@@ -15,71 +15,34 @@
 <body>
   <header class="top">
     <div class="titlebar">
-      <h1>Yaddaş dəftəri</h1>
+      <h1 id="page-title">Bu gün</h1>
       <div class="top-actions">
         <button id="btn-sync" class="sync" data-state="off" title="İndi sinxronlaşdır">Sinxron deyil</button>
-        <button id="btn-settings" class="icon-btn" title="Ayarlar" aria-label="Ayarlar">⚙</button>
+        <button id="btn-menu" class="icon-btn menu-btn" title="Daha çox" aria-label="Menyu">☰<span class="dot" id="menu-dot" hidden></span></button>
       </div>
     </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
-      <button class="tab" data-type="quote" role="tab">Materiallar <span class="count" id="count-quote">0</span></button>
-      <button class="tab" data-type="question" role="tab">Suallarım <span class="count" id="count-question">0</span></button>
-      <button class="tab" data-type="draft" role="tab">Qaralama <span class="badge soft" id="count-draft"></span></button>
-      <button class="tab" data-type="review" role="tab">Təkrar <span class="badge" id="count-review"></span></button>
-      <button class="tab" data-type="books" role="tab">Kitablar <span class="count" id="count-books">0</span></button>
-    </nav>
   </header>
 
   <main>
+    <section id="home" hidden></section>
+
     <div id="browse">
       <section class="toolbar">
-        <input type="search" id="search" placeholder="Axtar: mətn, mənbə, teq…" autocomplete="off">
+        <div class="search-box">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input type="search" id="search" placeholder="Axtar…" autocomplete="off">
+        </div>
+        <button id="btn-filter" class="filter-btn" title="Filtr və sıralama">⚲ Filtr<span class="fcount" id="filter-count" hidden></span></button>
         <button id="btn-add" class="primary" aria-label="Yeni qeyd">+ <span>Yeni</span></button>
       </section>
 
-      <section class="filters">
-        <select id="sort" class="chip" title="Sıralama">
-          <option value="new">↓ Ən yeni</option>
-          <option value="old">↑ Ən köhnə</option>
-          <option value="edited">✎ Son dəyişən</option>
-          <option value="az">A–Z</option>
-          <option value="shuffle">🔀 Qarışıq</option>
-        </select>
-        <button id="btn-shuffle" class="chip" title="Siyahını təsadüfi düz">🔀 Qarışdır</button>
-        <button id="btn-answers" class="chip" title="Cavabları göstər / gizlət">👁 Cavablar</button>
-        <button id="btn-star" class="chip" title="Yalnız ulduzlular">★ Ulduzlu</button>
-        <button id="btn-sources" class="chip">📚 Mənbələr</button>
-        <button id="btn-random" class="chip" title="Təsadüfi qeyd göstər">🎲 Təsadüfi</button>
-        <button id="btn-tags" class="chip" title="Teqlərin adını dəyiş, birləşdir, sil"># Teqlər</button>
-        <select id="filter-qtype" class="chip" hidden>
-          <option value="all">NHN + Xəmsə</option>
-          <option value="nhn">Yalnız NHN</option>
-          <option value="xemse">Yalnız Xəmsə</option>
-        </select>
-        <select id="filter-qstatus" class="chip" hidden>
-          <option value="all">Bütün statuslar</option>
-          <option value="idea">İdeya</option>
-          <option value="work">İşlənir</option>
-          <option value="ready">Hazır</option>
-          <option value="played">Oynanılıb</option>
-        </select>
-        <select id="filter-used" class="chip" hidden>
-          <option value="all">Hamısı</option>
-          <option value="unused">İstifadə olunmayıb</option>
-          <option value="used">Sualda istifadə olunub</option>
-        </select>
-      </section>
-
-      <section class="tagbar">
-        <div id="active-tags"></div>
-        <details>
-          <summary>Bütün teqlər</summary>
-          <div id="tag-cloud"></div>
-        </details>
-      </section>
-
-      <p id="result-info" class="muted"></p>
+      <div id="active-tags"></div>
+      <div class="list-bar">
+        <span id="result-info"></span>
+        <span class="spacer"></span>
+        <button id="btn-shuffle" class="icon-btn" title="Qarışdır: siyahını təsadüfi düz">🔀</button>
+        <button id="btn-answers" class="icon-btn" title="Cavabları göstər">👁</button>
+      </div>
       <ul id="list" class="list"></ul>
       <p id="empty" class="empty" hidden></p>
     </div>
@@ -98,6 +61,78 @@
     <section id="library" hidden></section>
   </main>
 
+
+  <!-- Filters and sort (bottom sheet on phones) -->
+  <dialog id="filter-sheet">
+    <div class="sheet-body">
+      <div class="sheet-head"><h2>Filtr və sıralama</h2><span class="spacer"></span>
+        <button type="button" id="btn-filter-close" class="primary small">Hazır</button></div>
+      <div class="fs-row"><span class="fs-label">Sıralama</span>
+        <select id="sort">
+          <option value="new">Ən yeni əvvəldə</option>
+          <option value="old">Ən köhnə əvvəldə</option>
+          <option value="edited">Son dəyişən</option>
+          <option value="az">A–Z</option>
+          <option value="shuffle">Qarışıq</option>
+        </select>
+      </div>
+      <div class="fs-row"><span class="fs-label">Göstər</span>
+        <button id="btn-star" class="chip" title="Yalnız ulduzlular">★ Yalnız ulduzlular</button>
+        <select id="filter-qtype" hidden>
+          <option value="all">NHN + Xəmsə</option>
+          <option value="nhn">Yalnız NHN</option>
+          <option value="xemse">Yalnız Xəmsə</option>
+        </select>
+        <select id="filter-qstatus" hidden>
+          <option value="all">Bütün statuslar</option>
+          <option value="idea">İdeya</option>
+          <option value="work">İşlənir</option>
+          <option value="ready">Hazır</option>
+          <option value="played">Oynanılıb</option>
+        </select>
+        <select id="filter-used" hidden>
+          <option value="all">Hamısı</option>
+          <option value="unused">İstifadə olunmayıb</option>
+          <option value="used">Sualda istifadə olunub</option>
+        </select>
+      </div>
+      <div class="fs-label">Teqlər <span class="muted">(bir neçəsini seçsəniz, hamısı olanlar)</span></div>
+      <div id="tag-cloud"></div>
+      <div class="fs-tools">
+        <button id="btn-sources" class="chip">📚 Mənbələrə görə</button>
+        <button id="btn-random" class="chip" title="Təsadüfi qeyd göstər">🎲 Təsadüfi qeyd</button>
+        <button id="btn-tags" class="chip" title="Teqlərin adını dəyiş, birləşdir, sil"># Teqləri idarə et</button>
+      </div>
+      <menu>
+        <button type="button" id="btn-filter-clear" class="danger">Təmizlə</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-filter-show" class="primary"></button>
+      </menu>
+    </div>
+  </dialog>
+
+  <!-- ☰ menu -->
+  <dialog id="menu-sheet">
+    <div class="sheet-body">
+      <div class="sheet-head"><h2>Daha çox</h2><span class="spacer"></span>
+        <button type="button" id="btn-menu-close" class="icon-btn" aria-label="Bağla">✕</button></div>
+      <div class="menu-list">
+        <button class="menu-item" data-go="draft"><span class="mi">📝</span><span>Qaralama</span><span class="badge soft" id="count-draft"></span></button>
+        <button class="menu-item" data-go="books"><span class="mi">📚</span><span>Kitablar</span><span class="count" id="count-books"></span></button>
+        <button class="menu-item" data-go="tags"><span class="mi">#</span><span>Teqləri idarə et</span></button>
+        <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi">⚙</span><span>Ayarlar, sinxronizasiya, yedək</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Bottom navigation -->
+  <nav class="bottom-nav" aria-label="Bölmələr">
+    <button class="nav-btn" data-type="home"><span class="ni">🏠</span><span class="nl">Bu gün</span></button>
+    <button class="nav-btn" data-type="fact"><span class="ni">💡</span><span class="nl">Faktlar</span></button>
+    <button class="nav-btn" data-type="quote"><span class="ni">📖</span><span class="nl">Materiallar</span></button>
+    <button class="nav-btn" data-type="question"><span class="ni">❓</span><span class="nl">Suallar</span></button>
+    <button class="nav-btn" data-type="review"><span class="ni">🔁</span><span class="nl">Təkrar</span><span class="badge" id="count-review"></span></button>
+  </nav>
 
   <!-- Add / edit a record -->
   <dialog id="editor">
@@ -389,6 +424,7 @@
   <script src="questions.js"></script>
   <script src="drafts.js"></script>
   <script src="review.js"></script>
+  <script src="home.js"></script>
   <script src="books.js"></script>
   <script src="main.js"></script>
 </body>

@@ -153,6 +153,7 @@ qForm.addEventListener('input', e => {
 function renderQuestion(it, words = [], { inDialog = false } = {}) {
   const li = el('li', { className: 'item question', tabIndex: 0 });
   li.dataset.id = it.id;
+  if (it.tags?.length) { li.classList.add('tinted'); li.style = tagStyle(it.tags[0]); }
   li.append(el('button', {
     type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
