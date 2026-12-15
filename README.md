@@ -7,6 +7,13 @@
 - **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
   Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir. Mətndə bir hissəni `[[ ]]` içinə alsanız, təkrarda o hissə gizlənir.
 - **Materiallar**: kitablardan cümlələr və parçalar. Kitab, müəllif, səhifə və sual ideyası yazılır. "Sualda istifadə olunub" işarəsi qoymaq olur.
+- **Kitablar**: PDF kitab əlavə edib proqramın içində oxuyursunuz.
+  Mətni barmaqla seçəndə aşağıda **+ Fakt** və **+ Material** düymələri çıxır.
+  - Materialda kitabın adı, müəllifi və səhifəsi avtomatik doldurulur.
+  - Faktda mənbə `Corc Oruell — 1984, səh. 24` şəklində yazılır.
+  - Qeydin yanında **📖 səh. 24** keçidi olur, ona basanda kitab həmin səhifədə açılır.
+  - Skan olunmuş (şəkildən ibarət) səhifələrdə **🔤** düyməsi səhifəni mətnə çevirir.
+  - Harada qaldığınız yadda qalır, başqa cihazda da həmin səhifədən davam edirsiniz.
 - **Təkrar**: kartlar qarışıq sıra ilə gəlir. Ekrana toxunanda cavab açılır, sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz.
   "Bilmirdim" dediklərinizin hamısı **Bilmədiklərim** siyahısına düşür. Sonra bilsəniz, oradan çıxır.
 
@@ -47,7 +54,8 @@ Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da
 
 **Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür. Bu faylda şəkillər yoxdur, şəkillər yalnız GitHub reposunda saxlanılır.
 
-Şəkillər `yaddas-data` reposunun `images/` qovluğuna yazılır.
+Şəkillər `yaddas-data` reposunun `images/` qovluğuna, PDF kitablar isə `books/` qovluğuna yazılır.
+GitHub 100 MB-dan böyük faylları qəbul etmir. Belə bir kitab yalnız əlavə olunduğu cihazda qalır.
 
 ## Telefona proqram kimi qoymaq
 

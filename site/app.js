@@ -42,7 +42,7 @@ function touch(it, patch) {
 function mergeItems(local, remote) {
   const map = new Map(local.map(i => [i.id, i]));
   for (const it of remote) {
-    if (!it?.id || !['fact', 'quote'].includes(it.type)) continue;
+    if (!it?.id || !['fact', 'quote', 'book'].includes(it.type)) continue;
     const cur = map.get(it.id);
     if (!cur || (it.updated || 0) > (cur.updated || 0)) map.set(it.id, it);
   }
@@ -126,7 +126,7 @@ function textWithCloze(text, words) {
 
 // ---------- State ----------
 const state = {
-  type: 'fact',          // 'fact' | 'quote' | 'review'
+  type: 'fact',          // 'fact' | 'quote' | 'review' | 'books'
   query: '',
   tags: new Set(),       // active tag filters (AND)
   source: null,          // active source/book filter (folded name)
@@ -186,20 +186,23 @@ function toggleTag(t) {
 function render() {
   const all = live();
   const isReview = state.type === 'review';
+  const isBooks = state.type === 'books';
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
   $('#count-fact').textContent = all.filter(i => i.type === 'fact').length;
   $('#count-quote').textContent = all.filter(i => i.type === 'quote').length;
   $('#count-review').textContent = all.filter(i => i.learn && isCard(i)).length || '';
+  $('#count-books').textContent = all.filter(i => i.type === 'book').length;
 
-  $('#browse').hidden = isReview;
+  $('#browse').hidden = isReview || isBooks;
   $('#review').hidden = !isReview;
+  $('#library').hidden = !isBooks;
   $('.bottom').hidden = isReview;
   if (isReview) { renderReview(); return; }
+  if (isBooks) { renderLibrary(); return; }
 
   $('#filter-used').hidden = state.type !== 'quote';
   $('#btn-star').classList.toggle('on', state.star);
   $('#btn-sources').classList.toggle('on', state.view === 'sources');
-  $('#btn-sources').textContent = state.type === 'quote' ? '📚 Kitablar' : '📚 Mənbələr';
 
   // Active filters line
   const active = [...state.tags].map(t => tagChip(t, { on: true }));
@@ -257,6 +260,11 @@ function renderItem(it, words = [], { inDialog = false } = {}) {
   const metaEl = el('div', { className: 'meta' });
   if (meta.length) metaEl.append(highlighted(meta.join(' · '), words));
   const badges = [];
+  const book = it.bookId && byId(it.bookId);
+  if (book && !book.deleted) badges.push(el('button', {
+    type: 'button', className: 'link book-link', textContent: `📖 səh. ${it.bookPage || it.page || 1}`, title: 'Kitabda bu səhifəni aç',
+    onclick: e => { e.stopPropagation(); if (inDialog) $('#random-dialog').close(); openReader(book, +(it.bookPage || it.page) || 1); },
+  }));
   if (it.type === 'quote' && it.used) badges.push(el('span', { className: 'badge-used', textContent: '✓ sualda istifadə olunub' }));
   if (it.learn && isCard(it)) badges.push(el('span', { className: 'badge-learn', textContent: '↻ təkrarlanmalı' }));
   for (const b of badges) metaEl.append(metaEl.childNodes.length ? ' · ' : '', b);
@@ -312,11 +320,13 @@ const dialog = $('#editor');
 const form = $('#form');
 let editingId = null;
 let draftImages = [];
+let draftBook = null; // { bookId, bookPage } when the record comes from a book being read
 
 function openEditor(it = null, prefill = null) {
   editingId = it?.id ?? null;
-  const type = it?.type ?? state.type;
+  const type = it?.type ?? prefill?.type ?? (state.type === 'quote' ? 'quote' : 'fact');
   form.dataset.type = type;
+  draftBook = it?.bookId ? { bookId: it.bookId, bookPage: it.bookPage } : prefill?.bookId ? { bookId: prefill.bookId, bookPage: prefill.bookPage } : null;
   $('#form-title').textContent = (it ? 'Redaktə: ' : 'Yeni ') + (type === 'fact' ? 'fakt' : 'material');
   form.querySelectorAll('[data-only]').forEach(n => { n.hidden = n.dataset.only !== type; });
 
@@ -325,24 +335,26 @@ function openEditor(it = null, prefill = null) {
   let lastPage = '';
   if (!it && !pre && state.source) {
     const l = latestFromSource(state.source);
-    if (l) pre = { source: l.source, author: l.author };
+    if (l) pre = { source: l.source, author: l.author, auto: true };
   }
   if (!it && !pre && type === 'quote') {
     const last = live().filter(i => i.type === 'quote').sort((a, b) => b.created - a.created)[0];
-    if (last?.source) { pre = { source: last.source, author: last.author }; lastPage = last.page || ''; }
+    if (last?.source) { pre = { source: last.source, author: last.author, auto: true }; lastPage = last.page || ''; }
   }
 
-  form.text.value = it?.text ?? '';
+  form.text.value = it?.text ?? pre?.text ?? '';
   form.answer.value = it?.answer ?? '';
   form.source.value = it?.source ?? pre?.source ?? '';
   form.author.value = it?.author ?? pre?.author ?? '';
-  form.page.value = it?.page ?? '';
+  form.page.value = it?.page ?? pre?.page ?? '';
   form.page.placeholder = lastPage ? `əvvəlki: ${lastPage}` : '';
   form.tags.value = (it?.tags ?? [...state.tags]).join(', ');
   form.note.value = it?.note ?? '';
   form.used.checked = !!it?.used;
   form.star.checked = it ? !!it.star : state.star;
-  $('#prefill-note').hidden = !(!it && pre?.source);
+  $('#prefill-note').hidden = !(!it && pre?.auto && pre.source);
+  $('#from-book').hidden = !(!it && pre?.bookId);
+  if (!it && pre?.bookId) $('#from-book').textContent = `📖 Kitabdan: ${pre.source}${type === 'quote' ? ', səh. ' + pre.page : ''}`;
   $('#btn-delete').hidden = !it;
   draftImages = [...(it?.images ?? [])];
   renderDraftImages();
@@ -356,6 +368,7 @@ function openEditor(it = null, prefill = null) {
   dialog.showModal();
   dialog.scrollTop = 0;
   if (!it) form.text.focus();
+  if (pre?.text) checkSimilar();
 }
 
 $('#btn-clear-prefill').addEventListener('click', () => {
@@ -399,6 +412,7 @@ function submitEditor() {
     star: form.star.checked,
     images: draftImages,
   };
+  if (draftBook) Object.assign(data, draftBook);
   if (type === 'fact') data.answer = form.answer.value.trim();
   if (type === 'quote') Object.assign(data, {
     author: form.author.value.trim(),
@@ -538,7 +552,7 @@ $('#btn-star').addEventListener('click', () => { state.star = !state.star; rende
 $('#btn-sources').addEventListener('click', () => { state.view = state.view === 'sources' ? 'list' : 'sources'; render(); });
 $('#btn-add').addEventListener('click', () => openEditor(null));
 document.addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]') || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
+  if (rd || document.querySelector('dialog[open]') || /input|textarea|select/i.test(document.activeElement?.tagName)) return;
   if (state.type === 'review') { reviewKey(e); return; }
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); }
   if (e.key === 'n') { e.preventDefault(); openEditor(null); }

@@ -39,11 +39,11 @@ function httpError(res) {
     403: 'Tokenin bu repoya yazmaq icazəsi yoxdur',
     404: 'Repo tapılmadı (adı və ya token icazəsi yanlışdır)',
   }[res.status] || `GitHub xətası ${res.status}`;
-  return new Error(msg);
+  return Object.assign(new Error(msg), { status: res.status });
 }
 
 async function fetchRemote() {
-  const res = await gh(`/contents/${DATA_PATH}`);
+  const res = await gh(`/contents/${DATA_PATH}`, { accept: 'application/vnd.github.object+json' });
   if (res.status === 404) return { items: [], sha: null };
   if (!res.ok) throw httpError(res);
   const meta = await res.json();
@@ -87,11 +87,29 @@ async function downloadImage(path) {
   return res.blob();
 }
 
-async function uploadPendingImages() {
-  for (const rec of await pendingImages()) {
-    await uploadImage(rec.path, rec.blob);
-    await markImageUploaded(rec.path);
+// Upload files added on this device. A file that keeps failing (e.g. a PDF too
+// big for GitHub) is given up after 3 tries, so it never blocks the notes.
+async function uploadPendingFiles(filter) {
+  for (const rec of (await pendingImages()).filter(r => filter(r.path))) {
+    try {
+      await uploadImage(rec.path, rec.blob);
+      await markImageUploaded(rec.path);
+    } catch (err) {
+      if ([401, 403].includes(err.status) || err.message === 'Failed to fetch') throw err;
+      const tries = (rec.tries || 0) + 1;
+      await putImageRec({ ...rec, tries, pending: tries < 3, failed: tries >= 3 });
+    }
   }
+}
+
+async function deleteRemoteFile(path) {
+  if (!syncCfg || !navigator.onLine) return;
+  try {
+    const res = await gh(`/contents/${path}`, { accept: 'application/vnd.github.object+json' });
+    if (!res.ok) return;
+    const { sha } = await res.json();
+    await gh(`/contents/${path}`, { method: 'DELETE', body: { message: `Silindi: ${path}`, sha } });
+  } catch { /* best effort */ }
 }
 
 const canon = list => JSON.stringify([...list].sort((a, b) => (a.id < b.id ? -1 : 1)));
@@ -103,8 +121,9 @@ async function runSync() {
   syncRunning = true;
   setSyncStatus('busy');
   try {
-    // Pictures first, so another device never sees a record whose picture is missing.
-    await uploadPendingImages();
+    // Pictures first, so another device never sees a record whose picture is missing;
+    // books (big PDFs) last, so they never hold up the notes.
+    await uploadPendingFiles(p => !p.startsWith('books/'));
     for (let attempt = 0; ; attempt++) {
       const remote = await fetchRemote();
       items = mergeItems(items, remote.items);
@@ -114,6 +133,7 @@ async function runSync() {
       if (await pushRemote(items, remote.sha)) break;
       if (attempt >= 3) throw new Error('Başqa cihazla toqquşma, sonra yenidən cəhd ediləcək');
     }
+    await uploadPendingFiles(p => p.startsWith('books/'));
     localStorage.setItem(SYNC_KEY + '.last', Date.now());
     setSyncStatus('ok');
   } catch (err) {

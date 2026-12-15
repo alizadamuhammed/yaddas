@@ -27,6 +27,7 @@ async function idb(mode, fn) {
 
 const getImageRec = path => idb('readonly', s => s.get(path));
 const putImageRec = rec => idb('readwrite', s => s.put(rec));
+const deleteImageRec = path => idb('readwrite', s => s.delete(path));
 const pendingImages = async () => (await idb('readonly', s => s.getAll())).filter(r => r.pending);
 async function markImageUploaded(path) {
   const rec = await getImageRec(path);

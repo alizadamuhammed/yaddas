@@ -56,6 +56,7 @@ function tidyOcr(text) {
 }
 
 async function runOcr(file) {
+  if ($('#ocr-preview').src) URL.revokeObjectURL($('#ocr-preview').src);
   $('#ocr-preview').src = URL.createObjectURL(file);
   $('#ocr-preview').hidden = false;
   ocrText.value = '';
@@ -73,7 +74,9 @@ async function runOcr(file) {
     ocrText.value = text;
     $('#ocr-result').hidden = false;
     ocrStatus.textContent = text
-      ? 'Hazırdır. Lazım olan hissəni seçin (barmaqla basıb saxlayın) və ya mətni düzəldin.'
+      ? (ocrMode === 'reader'
+        ? 'Hazırdır. Lazım olan hissəni seçin (seçməsəniz, hamısı götürüləcək).'
+        : 'Hazırdır. Lazım olan hissəni seçin (barmaqla basıb saxlayın) və ya mətni düzəldin.')
       : 'Mətn tapılmadı. Şəkli daha yaxından və işıqlı yerdə çəkin.';
   } catch (err) {
     tessLoading = null;
@@ -91,12 +94,28 @@ function insertIntoText(chunk) {
   form.text.focus();
 }
 
-$('#btn-ocr').addEventListener('click', () => {
+// mode 'editor': the text goes into the open form; mode 'reader': it becomes a new fact/material from that book page.
+let ocrMode = 'editor', ocrPage = null;
+function openOcr(mode, page = null) {
+  ocrMode = mode;
+  ocrPage = page;
+  const inReader = mode === 'reader';
+  $('#ocr-pick').hidden = inReader;
+  $('#btn-ocr-selection').hidden = $('#btn-ocr-all').hidden = inReader;
+  $('#btn-ocr-fact').hidden = $('#btn-ocr-quote').hidden = !inReader;
   $('#ocr-preview').hidden = true;
   $('#ocr-result').hidden = true;
-  ocrStatus.textContent = 'Kitab səhifəsinin şəklini çəkin və ya qalereyadan seçin.';
+  ocrStatus.textContent = inReader ? `Səhifə ${page} oxunur…` : 'Kitab səhifəsinin şəklini çəkin və ya qalereyadan seçin.';
   ocrDialog.showModal();
-});
+}
+
+// The selected part, or all of it when nothing is selected.
+function ocrChosenText() {
+  const { selectionStart: s, selectionEnd: e, value } = ocrText;
+  return (s !== e ? value.slice(s, e) : value).trim();
+}
+
+$('#btn-ocr').addEventListener('click', () => openOcr('editor'));
 $('#ocr-input').addEventListener('change', e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -109,4 +128,12 @@ $('#btn-ocr-selection').addEventListener('click', () => {
   insertIntoText(value.slice(s, e));
 });
 $('#btn-ocr-all').addEventListener('click', () => insertIntoText(ocrText.value));
+for (const [btn, type] of [['#btn-ocr-fact', 'fact'], ['#btn-ocr-quote', 'quote']]) {
+  $(btn).addEventListener('click', () => {
+    const text = ocrChosenText();
+    if (!text || !rd) return;
+    ocrDialog.close();
+    addFromBook(type, text, ocrPage);
+  });
+}
 $('#btn-ocr-close').addEventListener('click', () => ocrDialog.close());

@@ -22,6 +22,7 @@
       <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
       <button class="tab" data-type="quote" role="tab">Materiallar <span class="count" id="count-quote">0</span></button>
       <button class="tab" data-type="review" role="tab">Təkrar <span class="badge" id="count-review"></span></button>
+      <button class="tab" data-type="books" role="tab">Kitablar <span class="count" id="count-books">0</span></button>
     </nav>
   </header>
 
@@ -58,6 +59,7 @@
     </div>
 
     <section id="review" hidden></section>
+    <section id="library" hidden></section>
   </main>
 
   <footer class="bottom">
@@ -95,6 +97,7 @@
           <input name="page" type="text" inputmode="numeric">
         </label>
       </div>
+      <p id="from-book" class="hint from-book" hidden></p>
       <p id="prefill-note" class="hint" hidden>Əvvəlki kitabdan dolduruldu · <button type="button" id="btn-clear-prefill" class="link">təmizlə</button></p>
       <label>Teqlər <span class="muted">(vergüllə ayırın)</span>
         <input name="tags" type="text" list="tag-suggestions" autocomplete="off" placeholder="tarix, coğrafiya, ədəbiyyat">
@@ -125,7 +128,7 @@
     <form>
       <h2>Şəkildən mətn</h2>
       <div class="row">
-        <label class="filebtn primary-file">📷 Şəkil çək / seç
+        <label class="filebtn primary-file" id="ocr-pick">📷 Şəkil çək / seç
           <input type="file" id="ocr-input" accept="image/*" hidden>
         </label>
         <label class="inline">Dil
@@ -149,6 +152,8 @@
         <span class="spacer"></span>
         <button type="button" id="btn-ocr-all">Hamısını götür</button>
         <button type="button" id="btn-ocr-selection" class="primary">Seçiləni götür</button>
+        <button type="button" id="btn-ocr-fact" hidden>+ Fakt</button>
+        <button type="button" id="btn-ocr-quote" class="primary" hidden>+ Material</button>
       </menu>
     </form>
   </dialog>
@@ -175,6 +180,47 @@
       </menu>
     </form>
   </dialog>
+
+  <!-- Add / edit a book -->
+  <dialog id="book-dialog">
+    <form id="book-form">
+      <h2 id="book-dialog-title">Yeni kitab</h2>
+      <label>Kitabın adı <input name="title" type="text" required></label>
+      <label>Müəllif <input name="author" type="text"></label>
+      <p id="book-info" class="muted"></p>
+      <menu>
+        <button type="button" id="btn-book-delete" class="danger" hidden>Sil</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-book-cancel">Ləğv et</button>
+        <button type="submit" class="primary">Yadda saxla</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- PDF reader -->
+  <div id="reader" hidden>
+    <div class="reader-bar">
+      <button type="button" id="rd-close" aria-label="Bağla">←</button>
+      <div id="rd-title" class="rd-title"></div>
+      <span class="rd-pageno"><input id="rd-page" type="number" inputmode="numeric" min="1" aria-label="Səhifə"> <span id="rd-total" class="muted"></span></span>
+      <button type="button" id="rd-zoom-out" aria-label="Kiçilt">−</button>
+      <button type="button" id="rd-zoom-in" aria-label="Böyüt">+</button>
+      <button type="button" id="rd-ocr" title="Bu səhifəni şəkil kimi oxu (skan olunmuş kitablar üçün)">🔤</button>
+    </div>
+    <p id="rd-hint" class="rd-hint" hidden>Bu səhifədə seçilə bilən mətn yoxdur (skan). <b>🔤</b> düyməsi ilə mətnə çevirin.</p>
+    <div id="rd-scroll">
+      <p id="rd-msg" class="rd-msg" hidden></p>
+      <label id="rd-attach" class="filebtn primary-file rd-attach" hidden>PDF faylını seç
+        <input type="file" id="rd-attach-input" accept="application/pdf,.pdf" hidden>
+      </label>
+      <div id="rd-pages-box"></div>
+    </div>
+    <div id="rd-sel" class="sel-bar" hidden>
+      <span id="rd-sel-info" class="sel-info"></span>
+      <button type="button" id="rd-add-fact">+ Fakt</button>
+      <button type="button" id="rd-add-quote" class="primary">+ Material</button>
+    </div>
+  </div>
 
   <!-- Full-size picture -->
   <dialog id="lightbox"><img id="lightbox-img" alt=""></dialog>
@@ -208,6 +254,7 @@
   <script src="sync.js"></script>
   <script src="ocr.js"></script>
   <script src="review.js"></script>
+  <script src="books.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
