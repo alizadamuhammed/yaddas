@@ -1,5 +1,5 @@
 // Network first, so a new version shows up right away; cache as offline fallback.
-const CACHE = 'yaddas-v16';
+const CACHE = 'yaddas-v17';
 const CDN_CACHE = 'yaddas-cdn-v1';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'questions.js', 'drafts.js', 'review.js', 'home.js', 'pack.js', 'friends.js', 'books.js', 'main.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
@@ -7,10 +7,14 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
+// Other apps on the same site (e.g. yaddas-online-*) share Cache Storage with us:
+// delete only our own old caches, never theirs.
+const isOldOwnCache = k => k !== CACHE && k !== CDN_CACHE && /^yaddas-(v|cdn-v)\d+$/.test(k);
+
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(isOldOwnCache).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
