@@ -153,7 +153,7 @@ function scheduleSync(delay = 1500) {
 function setSyncStatus(kind, detail = '') {
   const btn = $('#btn-sync');
   const last = +localStorage.getItem(SYNC_KEY + '.last') || 0;
-  const time = last ? new Date(last).toLocaleTimeString('az', { hour: '2-digit', minute: '2-digit' }) : '';
+  const time = last ? hhmm(last) : '';
   const text = {
     off: 'Sinxron deyil',
     busy: 'Sinxronlaşır…',

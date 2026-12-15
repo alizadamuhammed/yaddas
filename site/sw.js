@@ -1,7 +1,7 @@
 // Network first, so a new version shows up right away; cache as offline fallback.
-const CACHE = 'yaddas-v4';
+const CACHE = 'yaddas-v5';
 const CDN_CACHE = 'yaddas-cdn-v1';
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'review.js', 'books.js', 'main.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'questions.js', 'drafts.js', 'review.js', 'books.js', 'main.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

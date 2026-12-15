@@ -1,18 +1,28 @@
 'use strict';
-// Review: a fact with an answer (or with [[hidden]] parts) is a card.
-// The question shows, a tap shows the answer, then "Bilirdim" / "Bilmirdim".
-// "Bilmirdim" puts the card in "Bilmədiklərim" until it is known.
+// Review: a fact with an answer is a card. The question shows, a tap shows
+// the answer, then "Bilirdim" / "Bilmirdim". "Bilmirdim" puts the card in
+// "Bilmədiklərim" until it is known. Before starting: topics (tags, AND / OR),
+// number of questions, seconds per question. Every review goes to the archive.
 
-const hasCloze = t => /\[\[.+?\]\]/.test(t || '');
-const isCard = it => it.type === 'fact' && !it.deleted && (!!it.answer?.trim() || hasCloze(it.text));
+const isCard = it => it.type === 'fact' && !it.deleted && !!it.answer?.trim();
 
-let rv = null; // current session: { queue, i, revealed, known, missed: [] }
-const rvOpts = { tag: '', star: false };
+const RV_OPTS_KEY = 'yaddas.rvopts';
+const rvOpts = Object.assign(
+  { tags: [], mode: 'and', only: 'all', star: false, count: 20, timer: 0 },
+  JSON.parse(localStorage.getItem(RV_OPTS_KEY) || '{}'),
+);
+const saveRvOpts = () => localStorage.setItem(RV_OPTS_KEY, JSON.stringify(rvOpts));
 
-function cardPool() {
+let rv = null;      // current session
+let rvTimer = 0;    // per-question countdown
+
+function cardPool(o = rvOpts) {
   return live().filter(isCard)
-    .filter(it => !rvOpts.tag || it.tags?.includes(rvOpts.tag))
-    .filter(it => !rvOpts.star || it.star);
+    .filter(it => !o.tags.length || (o.mode === 'or'
+      ? o.tags.some(t => it.tags?.includes(t))
+      : o.tags.every(t => it.tags?.includes(t))))
+    .filter(it => o.only !== 'learn' || it.learn)
+    .filter(it => !o.star || it.star);
 }
 
 function shuffle(list) {
@@ -24,118 +34,205 @@ function shuffle(list) {
   return a;
 }
 
-function startReview(list) {
+function startReview(list, opts = rvOpts) {
   if (!list.length) return;
-  rv = { queue: shuffle(list).map(i => i.id), i: 0, revealed: false, known: 0, missed: [] };
+  const n = opts.count === 'all' ? list.length : Math.min(list.length, +opts.count || list.length);
+  rv = {
+    queue: shuffle(list).slice(0, n).map(i => i.id),
+    i: 0, revealed: false, timedOut: false,
+    opts: { tags: [...opts.tags], mode: opts.mode, only: opts.only, star: opts.star, count: opts.count, timer: +opts.timer || 0 },
+    started: Date.now(), shownAt: 0, results: [], saved: false,
+  };
   render();
   window.scrollTo(0, 0);
 }
 
-function endReview() {
-  rv = null;
-  render();
+function stopTimer() { clearTimeout(rvTimer); rvTimer = 0; }
+
+function startTimer() {
+  stopTimer();
+  if (!rv?.opts.timer || rv.revealed) return;
+  const id = rv.queue[rv.i];
+  rvTimer = setTimeout(() => {
+    if (!rv || rv.revealed || rv.queue[rv.i] !== id) return;
+    // Time is up: counts as not known.
+    rv.revealed = true;
+    rv.timedOut = true;
+    record(false, true);
+    render();
+  }, rv.opts.timer * 1000);
 }
 
 function revealCard() {
   if (!rv || rv.revealed || rv.i >= rv.queue.length) return;
+  stopTimer();
   rv.revealed = true;
+  rv.revealMs = Date.now() - rv.shownAt;
   render();
 }
 
-function answerCard(knew) {
-  if (!rv?.revealed) return;
+function record(knew, timeout = false) {
   const it = byId(rv.queue[rv.i]);
+  const ms = timeout ? rv.opts.timer * 1000 : (rv.revealMs ?? Date.now() - rv.shownAt);
+  rv.results.push([rv.queue[rv.i], knew ? 1 : 0, ms, timeout ? 1 : 0]);
   if (it && !it.deleted) {
-    if (knew) {
-      rv.known++;
-      if (it.learn) touch(it, { learn: false });
-    } else {
-      rv.missed.push(it.id);
-      touch(it, { learn: true, misses: (it.misses || 0) + 1 });
-    }
+    if (knew) { if (it.learn) touch(it, { learn: false }); }
+    else touch(it, { learn: true, misses: (it.misses || 0) + 1 });
   }
+}
+
+function answerCard(knew) {
+  if (!rv?.revealed || rv.timedOut) return;
+  record(knew);
+  nextCard();
+}
+
+function nextCard() {
   rv.i++;
   rv.revealed = false;
+  rv.timedOut = false;
+  rv.revealMs = null;
+  if (rv.i >= rv.queue.length) saveSession();
   changed();
+}
+
+// Keep the review in the archive (only if at least one card was answered).
+function saveSession() {
+  stopTimer();
+  if (!rv || rv.saved || !rv.results.length) return;
+  rv.saved = true;
+  items.push({
+    id: newId(), type: 'session', created: rv.started, updated: Date.now(),
+    started: rv.started, ended: Date.now(), opts: rv.opts, total: rv.queue.length, results: rv.results,
+  });
+}
+
+function finishEarly() {
+  if (!rv) return;
+  saveSession();
+  rv.i = rv.queue.length; // go to the summary
+  changed();
+}
+
+function endReview() {
+  stopTimer();
+  rv = null;
+  render();
 }
 
 function reviewKey(e) {
   if (!rv) return;
   if (rv.i >= rv.queue.length) { if (e.key === 'Escape') endReview(); return; }
-  if (e.key === 'Escape') { endReview(); return; }
+  if (e.key === 'Escape') { finishEarly(); return; }
+  if (rv.timedOut) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextCard(); } return; }
   if (!rv.revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); revealCard(); return; }
   if (rv.revealed && (e.key === '1' || e.key === 'ArrowLeft')) answerCard(false);
-  if (rv.revealed && (e.key === '2' || e.key === 'ArrowRight' || e.key === ' ')) { e.preventDefault(); answerCard(true); }
+  if (rv.revealed && (e.key === '2' || e.key === 'ArrowRight')) answerCard(true);
 }
 
-// Question side: hidden parts become blanks.
-function cardFront(it) {
-  const frag = document.createDocumentFragment();
-  String(it.text).split(/(\[\[.+?\]\])/).forEach(part => {
-    frag.append(/^\[\[.+\]\]$/.test(part) ? el('span', { className: 'blank', textContent: '______' }) : part);
-  });
-  return frag;
-}
-
+// ---------- Views ----------
 function renderReview() {
   const box = $('#review');
-  if (rv) { box.replaceChildren(...(rv.i < rv.queue.length ? reviewCardView() : reviewSummaryView())); return; }
+  if (rv) {
+    if (rv.i < rv.queue.length) box.replaceChildren(...reviewCardView());
+    else box.replaceChildren(...reviewSummaryView());
+    return;
+  }
+  stopTimer();
   box.replaceChildren(...reviewHomeView());
+}
+
+// A row of choices; one is active.
+function segmented(options, value, onPick) {
+  return el('div', { className: 'seg' }, ...options.map(([v, label]) => el('button', {
+    type: 'button', className: String(v) === String(value) ? 'on' : '', textContent: label,
+    onclick: () => onPick(v),
+  })));
+}
+
+const set = patch => { Object.assign(rvOpts, patch); saveRvOpts(); render(); };
+
+function topicLabel(o) {
+  const t = o.tags.length ? o.tags.map(x => '#' + x).join(o.mode === 'or' ? ' VƏ YA ' : ' VƏ ') : 'Bütün mövzular';
+  return t + (o.only === 'learn' ? ' · bilmədiklərim' : '') + (o.star ? ' · ★' : '');
 }
 
 function reviewHomeView() {
   const all = live().filter(isCard);
-  const pool = cardPool();
-  const learn = pool.filter(i => i.learn);
-
-  const tagSel = el('select', { ariaLabel: 'Teq' },
-    el('option', { value: '', textContent: 'Bütün teqlər' }),
-    ...tagCounts('fact').filter(([t]) => all.some(i => i.tags?.includes(t)))
-      .map(([t]) => el('option', { value: t, textContent: '#' + t, selected: t === rvOpts.tag })));
-  tagSel.addEventListener('change', () => { rvOpts.tag = tagSel.value; render(); });
-
-  const starBox = el('label', { className: 'check' },
-    el('input', { type: 'checkbox', checked: rvOpts.star, onchange: e => { rvOpts.star = e.target.checked; render(); } }),
-    ' Yalnız ulduzlular');
-
+  const learnAll = all.filter(i => i.learn);
   const out = [];
   out.push(el('div', { className: 'review-head' },
     el('div', { className: 'stat' }, el('b', { textContent: all.length }), el('span', { textContent: 'kart' })),
-    el('div', { className: 'stat learn' }, el('b', { textContent: all.filter(i => i.learn).length }), el('span', { textContent: 'bilmədiklərim' })),
+    el('div', { className: 'stat learn' }, el('b', { textContent: learnAll.length }), el('span', { textContent: 'bilmədiklərim' })),
   ));
 
   if (!all.length) {
     out.push(el('div', { className: 'help' },
-      el('p', {}, el('b', { textContent: 'Hələ kart yoxdur.' }), ' Faktı karta çevirməyin iki yolu var:'),
-      el('p', {}, '1. Faktı əlavə edəndə ', el('b', { textContent: 'Cavab' }), ' sahəsini doldurun. Məsələn: “22 noyabr 1963-cü ildə Kennedini öldürən şəxs” → cavab “Li Harvi Osvald”.'),
-      el('p', {}, '2. Mətndə gizlədiləcək hissəni ', el('code', { textContent: '[[ ]]' }), ' içinə alın: “Qız qalası [[XII]] əsrə aid edilir”.'),
+      el('p', {}, el('b', { textContent: 'Hələ kart yoxdur.' })),
+      el('p', {}, 'Faktı əlavə edəndə ', el('b', { textContent: 'Cavab' }), ' sahəsini doldurun, fakt karta çevriləcək. Məsələn: “22 noyabr 1963-cü ildə Kennedini öldürən şəxs” → cavab “Li Harvi Osvald”.'),
     ));
+    out.push(...archiveView());
     return out;
   }
 
-  out.push(el('div', { className: 'review-opts' }, tagSel, starBox));
-  out.push(el('div', { className: 'review-start' },
-    el('button', { type: 'button', className: 'primary big', disabled: !learn.length, textContent: `↻ Bilmədiklərimi təkrarla (${learn.length})`, onclick: () => startReview(learn) }),
-    el('button', { type: 'button', className: 'big', disabled: !pool.length, textContent: `▶ Bütün kartlar (${pool.length})`, onclick: () => startReview(pool) }),
-  ));
+  // Only tags that cards actually have; drop chosen tags that no longer exist.
+  const tagN = new Map();
+  for (const it of all) for (const t of it.tags || []) tagN.set(t, (tagN.get(t) || 0) + 1);
+  rvOpts.tags = rvOpts.tags.filter(t => tagN.has(t));
+  const pool = cardPool();
+  const n = rvOpts.count === 'all' ? pool.length : Math.min(pool.length, +rvOpts.count);
 
-  out.push(el('h3', { textContent: 'Bilmədiklərim' }));
-  if (learn.length) {
-    out.push(el('ul', { className: 'list' }, ...learn.sort((a, b) => (b.misses || 0) - (a.misses || 0)).map(it => renderItem(it))));
-  } else {
-    out.push(el('p', { className: 'muted', textContent: 'Burada “Bilmirdim” dediyiniz kartlar görünəcək.' }));
+  const setup = el('div', { className: 'setup' },
+    el('h3', { textContent: 'Yeni təkrar' }),
+    el('div', { className: 'setup-row' }, el('span', { className: 'setup-label', textContent: 'Kartlar' }),
+      segmented([['all', 'Hamısı'], ['learn', `Bilmədiklərim (${learnAll.length})`]], rvOpts.only, v => set({ only: v }))),
+    el('div', { className: 'setup-row col' },
+      el('span', { className: 'setup-label', textContent: 'Mövzular (teqlər)' }),
+      el('div', { className: 'tag-pick' }, ...[...tagN].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'az')).map(([t, c]) => el('button', {
+        type: 'button', className: 'tag' + (rvOpts.tags.includes(t) ? ' on' : ''),
+        onclick: () => set({ tags: rvOpts.tags.includes(t) ? rvOpts.tags.filter(x => x !== t) : [...rvOpts.tags, t] }),
+      }, '#' + t, el('small', { textContent: c })))),
+      rvOpts.tags.length >= 2 ? el('div', { className: 'mode-row' },
+        segmented([['and', 'VƏ: hamısı olsun'], ['or', 'VƏ YA: biri olsun']], rvOpts.mode, v => set({ mode: v })),
+        el('span', { className: 'hint', textContent: rvOpts.mode === 'and'
+          ? 'Yalnız seçilən teqlərin hamısı olan kartlar.'
+          : 'Seçilən teqlərdən ən azı biri olan kartlar.' }),
+      ) : el('span', { className: 'hint', textContent: rvOpts.tags.length ? 'Bir neçə teq seçsəniz, VƏ / VƏ YA seçimi çıxacaq.' : 'Heç biri seçilməsə, bütün kartlar.' }),
+    ),
+    el('div', { className: 'setup-row' }, el('span', { className: 'setup-label', textContent: 'Sual sayı' }),
+      segmented([[10, '10'], [20, '20'], [30, '30'], [50, '50'], ['all', 'Hamısı']], rvOpts.count, v => set({ count: v }))),
+    el('div', { className: 'setup-row' }, el('span', { className: 'setup-label', textContent: 'Hər suala vaxt' }),
+      segmented([[0, 'Yox'], [5, '5 san'], [7, '7'], [10, '10'], [15, '15'], [30, '30']], rvOpts.timer, v => set({ timer: v }))),
+    el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: rvOpts.star, onchange: e => set({ star: e.target.checked }) }), ' Yalnız ulduzlular'),
+    el('button', {
+      type: 'button', className: 'primary big start', disabled: !n,
+      textContent: n ? `▶ Başla: ${n} sual` + (rvOpts.timer ? ` · ${rvOpts.timer} san` : '') : 'Bu seçimə uyğun kart yoxdur',
+      onclick: () => startReview(pool),
+    }),
+    el('p', { className: 'hint center', textContent: `Uyğun kart: ${pool.length}` }),
+  );
+  out.push(setup);
+
+  if (learnAll.length) {
+    out.push(el('details', { className: 'learn-box' },
+      el('summary', { textContent: `Bilmədiklərim (${learnAll.length})` }),
+      el('ul', { className: 'list' }, ...learnAll.sort((a, b) => (b.misses || 0) - (a.misses || 0)).map(it => renderItem(it))),
+    ));
   }
+  out.push(...archiveView());
   return out;
 }
 
 function reviewCardView() {
   const it = byId(rv.queue[rv.i]);
-  if (!it || it.deleted || !isCard(it)) { rv.i++; return rv.i < rv.queue.length ? reviewCardView() : reviewSummaryView(); }
+  if (!it || it.deleted || !isCard(it)) { rv.i++; return rv.i < rv.queue.length ? reviewCardView() : (saveSession(), reviewSummaryView()); }
+  if (!rv.revealed && rv.shownFor !== rv.i) { rv.shownFor = rv.i; rv.shownAt = Date.now(); setTimeout(startTimer); }
 
   const card = el('div', { className: 'card' + (rv.revealed ? ' revealed' : ''), tabIndex: 0, onclick: revealCard });
-  card.append(el('p', { className: 'card-q' }, rv.revealed ? textWithCloze(it.text, []) : cardFront(it)));
+  card.append(el('p', { className: 'card-q', textContent: it.text }));
   if (rv.revealed) {
-    if (it.answer) card.append(el('p', { className: 'card-a', textContent: it.answer }));
+    card.append(el('p', { className: 'card-a', textContent: it.answer }));
+    if (rv.timedOut) card.append(el('p', { className: 'timeout', textContent: '⏱ Vaxt bitdi: bilmədin sayıldı' }));
     const meta = [it.source, ...(it.tags || []).map(t => '#' + t)].filter(Boolean).join(' · ');
     if (meta) card.append(el('p', { className: 'meta', textContent: meta }));
     if (it.note) card.append(el('p', { className: 'note', textContent: it.note }));
@@ -145,32 +242,132 @@ function reviewCardView() {
     card.append(el('p', { className: 'tap-hint', textContent: 'Cavabı görmək üçün toxunun' }));
   }
 
+  const timerBar = rv.opts.timer && !rv.revealed
+    ? el('div', { className: 'timer' }, el('div', { style: `animation-duration:${rv.opts.timer}s;animation-delay:-${(Date.now() - rv.shownAt) / 1000}s` }))
+    : null;
+
   return [
     el('div', { className: 'review-bar' },
       el('span', { className: 'muted', textContent: `${rv.i + 1} / ${rv.queue.length}` }),
       el('div', { className: 'progress' }, el('div', { style: `width:${(rv.i / rv.queue.length) * 100}%` })),
-      el('button', { type: 'button', className: 'small', textContent: 'Bitir', onclick: endReview }),
+      el('button', { type: 'button', className: 'small', textContent: 'Bitir', onclick: finishEarly }),
     ),
+    el('p', { className: 'hint center', textContent: topicLabel(rv.opts) }),
+    timerBar,
     card,
-    rv.revealed
+    rv.timedOut
       ? el('div', { className: 'answer-btns' },
-          el('button', { type: 'button', className: 'big no', textContent: '✗ Bilmirdim', onclick: () => answerCard(false) }),
-          el('button', { type: 'button', className: 'big yes', textContent: '✓ Bilirdim', onclick: () => answerCard(true) }))
-      : el('div', { className: 'answer-btns' },
-          el('button', { type: 'button', className: 'big primary', textContent: 'Cavabı göstər', onclick: revealCard })),
+          el('button', { type: 'button', className: 'big primary', textContent: 'Növbəti →', onclick: nextCard }))
+      : rv.revealed
+        ? el('div', { className: 'answer-btns' },
+            el('button', { type: 'button', className: 'big no', textContent: '✗ Bilmirdim', onclick: () => answerCard(false) }),
+            el('button', { type: 'button', className: 'big yes', textContent: '✓ Bilirdim', onclick: () => answerCard(true) }))
+        : el('div', { className: 'answer-btns' },
+            el('button', { type: 'button', className: 'big primary', textContent: 'Cavabı göstər', onclick: revealCard })),
   ];
 }
 
+function sessionStats(results) {
+  const known = results.filter(r => r[1]).length;
+  const avg = results.length ? Math.round(results.reduce((s, r) => s + r[2], 0) / results.length / 100) / 10 : 0;
+  return { known, missed: results.length - known, avg, pct: results.length ? Math.round((known / results.length) * 100) : 0 };
+}
+
 function reviewSummaryView() {
-  const missed = rv.missed.map(byId).filter(i => i && !i.deleted);
+  const st = sessionStats(rv.results);
+  const missedIds = rv.results.filter(r => !r[1]).map(r => r[0]);
+  const missed = missedIds.map(byId).filter(i => i && !i.deleted && isCard(i));
   return [el('div', { className: 'card summary' },
-    el('h2', { textContent: 'Bitdi!' }),
-    el('p', {}, el('span', { className: 'yes-text', textContent: `✓ Bildin: ${rv.known}` }), '   ',
-      el('span', { className: 'no-text', textContent: `✗ Bilmədin: ${missed.length}` })),
-    missed.length ? el('p', { className: 'muted', textContent: 'Bilmədikləriniz “Bilmədiklərim” bölməsinə düşdü.' }) : null,
+    el('h2', { textContent: rv.results.length < rv.queue.length ? 'Dayandırıldı' : 'Bitdi!' }),
+    el('p', { className: 'hint', textContent: topicLabel(rv.opts) }),
+    el('p', {}, el('span', { className: 'yes-text', textContent: `✓ Bildin: ${st.known}` }), '   ',
+      el('span', { className: 'no-text', textContent: `✗ Bilmədin: ${st.missed}` })),
+    el('p', { className: 'muted', textContent: `${st.pct}% · orta vaxt ${st.avg} san` + (rv.saved ? ' · arxivə yazıldı' : '') }),
     el('div', { className: 'review-start' },
-      missed.length ? el('button', { type: 'button', className: 'primary big', textContent: `↻ Bilmədiklərimi yenidən (${missed.length})`, onclick: () => startReview(missed) }) : null,
+      missed.length ? el('button', { type: 'button', className: 'primary big', textContent: `↻ Bilmədiklərimi yenidən (${missed.length})`,
+        onclick: () => startReview(missed, { ...rv.opts, count: 'all' }) }) : null,
       el('button', { type: 'button', className: 'big', textContent: 'Bağla', onclick: endReview }),
     ),
   )];
 }
+
+// ---------- Archive ----------
+const sessions = () => live().filter(i => i.type === 'session').sort((a, b) => b.started - a.started);
+const dayKey = t => new Date(t).toDateString();
+function dayLabel(t) {
+  const d = new Date(t), today = new Date();
+  const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Bu gün';
+  if (d.toDateString() === y.toDateString()) return 'Dünən';
+  return azDate(t, { year: true, weekday: true });
+}
+const mins = ms => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} san` : `${Math.round(ms / 60000)} dəq`);
+
+function archiveView() {
+  const list = sessions();
+  const out = [el('h3', { textContent: 'Arxiv' })];
+  if (!list.length) {
+    out.push(el('p', { className: 'muted', textContent: 'Etdiyiniz hər təkrar burada tarix və saatı ilə saxlanılacaq.' }));
+    return out;
+  }
+  let lastDay = '';
+  const ul = el('ul', { className: 'archive' });
+  for (const s of list) {
+    if (dayKey(s.started) !== lastDay) {
+      lastDay = dayKey(s.started);
+      ul.append(el('li', { className: 'day', textContent: dayLabel(s.started) }));
+    }
+    const st = sessionStats(s.results || []);
+    ul.append(el('li', { className: 'session', tabIndex: 0, onclick: () => openSession(s) },
+      el('span', { className: 'time', textContent: hhmm(s.started) }),
+      el('span', { className: 'what' },
+        el('span', { textContent: topicLabel(s.opts) }),
+        el('small', { className: 'muted', textContent: `${s.results.length}${s.results.length < s.total ? ' / ' + s.total : ''} sual` + (s.opts.timer ? ` · ⏱ ${s.opts.timer} san` : '') + ` · ${mins(s.ended - s.started)}` })),
+      el('span', { className: 'score' },
+        el('span', { className: 'yes-text', textContent: '✓' + st.known }), ' ',
+        el('span', { className: 'no-text', textContent: '✗' + st.missed }),
+        el('small', { className: 'muted', textContent: ` ${st.pct}%` })),
+    ));
+  }
+  out.push(ul);
+  return out;
+}
+
+const sessionDialog = $('#session-dialog');
+function openSession(s) {
+  const st = sessionStats(s.results);
+  $('#session-title').textContent = `${dayLabel(s.started)}, ${hhmm(s.started)}`;
+  $('#session-info').replaceChildren(
+    el('p', { textContent: topicLabel(s.opts) }),
+    el('p', { className: 'muted', textContent: `${s.results.length} sual` + (s.opts.timer ? ` · hər suala ${s.opts.timer} san` : '') + ` · ${mins(s.ended - s.started)} · orta ${st.avg} san` }),
+    el('p', {}, el('span', { className: 'yes-text', textContent: `✓ Bildin: ${st.known}` }), '   ', el('span', { className: 'no-text', textContent: `✗ Bilmədin: ${st.missed}` }), ` · ${st.pct}%`),
+  );
+  $('#session-results').replaceChildren(...s.results.map(([id, knew, ms, to]) => {
+    const it = byId(id);
+    const ok = it && !it.deleted;
+    return el('li', { className: knew ? 'ok' : 'bad' },
+      el('span', { className: 'mark', textContent: knew ? '✓' : (to ? '⏱' : '✗') }),
+      el('span', { className: 'q' }, ok ? it.text : '(silinib)', ok && it.answer ? el('b', { textContent: ' → ' + it.answer }) : null),
+      el('small', { className: 'muted', textContent: `${Math.round(ms / 100) / 10} san` }),
+    );
+  }));
+  const missed = s.results.filter(r => !r[1]).map(r => byId(r[0])).filter(i => i && !i.deleted && isCard(i));
+  $('#btn-session-again').onclick = () => {
+    sessionDialog.close();
+    Object.assign(rvOpts, { tags: [...s.opts.tags], mode: s.opts.mode, only: s.opts.only, star: s.opts.star, count: s.opts.count, timer: s.opts.timer });
+    saveRvOpts();
+    startReview(cardPool());
+  };
+  $('#btn-session-missed').hidden = !missed.length;
+  $('#btn-session-missed').textContent = `↻ Səhvləri təkrarla (${missed.length})`;
+  $('#btn-session-missed').onclick = () => { sessionDialog.close(); startReview(missed, { ...s.opts, count: 'all' }); };
+  $('#btn-session-delete').onclick = () => {
+    if (!confirm('Bu təkrar arxivdən silinsin?')) return;
+    for (const k of Object.keys(s)) if (!['id', 'type', 'created'].includes(k)) delete s[k];
+    Object.assign(s, { deleted: true, updated: Date.now() });
+    sessionDialog.close();
+    changed();
+  };
+  sessionDialog.showModal();
+}
+$('#btn-session-close').addEventListener('click', () => sessionDialog.close());

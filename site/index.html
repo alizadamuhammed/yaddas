@@ -21,6 +21,8 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
       <button class="tab" data-type="quote" role="tab">Materiallar <span class="count" id="count-quote">0</span></button>
+      <button class="tab" data-type="question" role="tab">Suallarım <span class="count" id="count-question">0</span></button>
+      <button class="tab" data-type="draft" role="tab">Qaralama <span class="badge soft" id="count-draft"></span></button>
       <button class="tab" data-type="review" role="tab">Təkrar <span class="badge" id="count-review"></span></button>
       <button class="tab" data-type="books" role="tab">Kitablar <span class="count" id="count-books">0</span></button>
     </nav>
@@ -38,6 +40,18 @@
         <button id="btn-sources" class="chip">📚 Mənbələr</button>
         <button id="btn-random" class="chip" title="Təsadüfi qeyd göstər">🎲 Təsadüfi</button>
         <button id="btn-tags" class="chip" title="Teqlərin adını dəyiş, birləşdir, sil"># Teqlər</button>
+        <select id="filter-qtype" class="chip" hidden>
+          <option value="all">NHN + Xəmsə</option>
+          <option value="nhn">Yalnız NHN</option>
+          <option value="xemse">Yalnız Xəmsə</option>
+        </select>
+        <select id="filter-qstatus" class="chip" hidden>
+          <option value="all">Bütün statuslar</option>
+          <option value="idea">İdeya</option>
+          <option value="work">İşlənir</option>
+          <option value="ready">Hazır</option>
+          <option value="played">Oynanılıb</option>
+        </select>
         <select id="filter-used" class="chip" hidden>
           <option value="all">Hamısı</option>
           <option value="unused">İstifadə olunmayıb</option>
@@ -57,6 +71,16 @@
       <ul id="list" class="list"></ul>
       <p id="empty" class="empty" hidden></p>
     </div>
+
+    <section id="drafts" hidden>
+      <div class="quick">
+        <textarea id="draft-input" rows="3" placeholder="Ağlınıza gələni tez yazın: sonra fakta, materiala və ya suala çevirərsiniz…"></textarea>
+        <button type="button" id="btn-draft-add" class="primary">+ Qaralamaya at</button>
+      </div>
+      <div id="draft-filters" class="filters"></div>
+      <ul id="draft-list" class="list"></ul>
+      <p id="draft-empty" class="empty" hidden></p>
+    </section>
 
     <section id="review" hidden></section>
     <section id="library" hidden></section>
@@ -84,7 +108,6 @@
       <label data-only="fact">Cavab <span class="muted">(doldursanız, fakt təkrar üçün karta çevrilir)</span>
         <input name="answer" type="text" autocomplete="off">
       </label>
-      <p class="hint" data-only="fact">Mətndə bir hissəni <code>[[ ]]</code> içinə alsanız, təkrarda o hissə gizlənəcək: <i>Qız qalası [[XII]] əsrə aid edilir</i></p>
       <div class="row">
         <label>Mənbə <span class="muted" data-only="quote">(kitab, məqalə)</span>
           <input name="source" type="text" list="source-suggestions" autocomplete="off">
@@ -106,6 +129,9 @@
       <label>Qeyd <span class="muted" data-only="quote">(sual ideyası)</span>
         <textarea name="note" rows="2"></textarea>
       </label>
+      <label>Link <span class="muted">(Vikipediya və s.)</span>
+        <input name="link" type="url" inputmode="url" placeholder="https://…" autocomplete="off">
+      </label>
       <div class="images-row">
         <div id="draft-images" class="thumbs"></div>
         <label class="filebtn small"><span id="image-label">🖼 Şəkil əlavə et</span>
@@ -114,11 +140,80 @@
       </div>
       <label class="check"><input name="star" type="checkbox"> ★ Vacib (ulduzlu)</label>
       <label class="check" data-only="quote"><input name="used" type="checkbox"> Bu material sualda istifadə olunub</label>
+      <div id="related" class="related" hidden><b>Əlaqəli qeydlər</b><div id="related-list"></div></div>
       <menu>
         <button type="button" id="btn-delete" class="danger" hidden>Sil</button>
+        <button type="button" id="btn-to-question" hidden>✍ Bundan sual yaz</button>
         <span class="spacer"></span>
         <button type="button" id="btn-cancel">Ləğv et</button>
         <button type="submit" class="primary">Yadda saxla</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- NHN question / Xəmsə theme -->
+  <dialog id="q-dialog">
+    <form id="q-form">
+      <h2 id="q-title">Yeni sual</h2>
+      <div class="seg qtype-seg">
+        <label><input type="radio" name="qtype" value="nhn" checked> NHN</label>
+        <label><input type="radio" name="qtype" value="xemse"> Xəmsə (mövzu)</label>
+      </div>
+      <p id="q-from" class="hint from-book" hidden></p>
+      <label data-q="nhn">Sual <textarea name="text" rows="5"></textarea></label>
+      <label data-q="nhn">Cavab <input name="answer" type="text" autocomplete="off"></label>
+      <label data-q="nhn">Qəbul olunur <input name="accept" type="text" autocomplete="off"></label>
+      <label data-q="nhn">Qəbul olunmur <input name="reject" type="text" autocomplete="off"></label>
+      <label data-q="xemse">Mövzu <input name="theme" type="text" autocomplete="off" placeholder="Mövzunun adı"></label>
+      <div data-q="xemse" class="xemse-edit">
+        <div class="xrow"><b>10</b><textarea name="q0" rows="2" placeholder="Sual"></textarea><input name="a0" type="text" placeholder="Cavab"></div>
+        <div class="xrow"><b>20</b><textarea name="q1" rows="2" placeholder="Sual"></textarea><input name="a1" type="text" placeholder="Cavab"></div>
+        <div class="xrow"><b>30</b><textarea name="q2" rows="2" placeholder="Sual"></textarea><input name="a2" type="text" placeholder="Cavab"></div>
+        <div class="xrow"><b>40</b><textarea name="q3" rows="2" placeholder="Sual"></textarea><input name="a3" type="text" placeholder="Cavab"></div>
+        <div class="xrow"><b>50</b><textarea name="q4" rows="2" placeholder="Sual"></textarea><input name="a4" type="text" placeholder="Cavab"></div>
+      </div>
+      <label>Şərh <textarea name="comment" rows="3"></textarea></label>
+      <label>Mənbə(lər) <textarea name="sources" rows="2"></textarea></label>
+      <label>Link <input name="link" type="url" inputmode="url" placeholder="https://…" autocomplete="off"></label>
+      <label>Teqlər <span class="muted">(vergüllə ayırın)</span>
+        <input name="tags" type="text" list="tag-suggestions" autocomplete="off">
+      </label>
+      <div class="row">
+        <label>Status
+          <select name="status">
+            <option value="idea">İdeya</option>
+            <option value="work">İşlənir</option>
+            <option value="ready">Hazır</option>
+            <option value="played">Oynanılıb</option>
+          </select>
+        </label>
+        <label>Harada oynanılıb <input name="venue" type="text" autocomplete="off" placeholder="turnir, tarix"></label>
+      </div>
+      <label class="check"><input name="star" type="checkbox"> ★ Vacib (ulduzlu)</label>
+      <div id="q-related" class="related" hidden><b>Əlaqəli qeydlər</b><div id="q-related-list"></div></div>
+      <menu>
+        <button type="button" id="btn-q-delete" class="danger" hidden>Sil</button>
+        <button type="button" id="btn-q-copy">📋 Kopyala</button>
+        <span id="q-copy-msg" class="muted"></span>
+        <span class="spacer"></span>
+        <button type="button" id="btn-q-cancel">Ləğv et</button>
+        <button type="submit" class="primary">Yadda saxla</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- One review from the archive -->
+  <dialog id="session-dialog">
+    <form>
+      <h2 id="session-title"></h2>
+      <div id="session-info"></div>
+      <ul id="session-results" class="session-results"></ul>
+      <menu>
+        <button type="button" id="btn-session-delete" class="danger">Sil</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-session-close">Bağla</button>
+        <button type="button" id="btn-session-missed"></button>
+        <button type="button" id="btn-session-again" class="primary">↻ Eyni ayarlarla</button>
       </menu>
     </form>
   </dialog>
@@ -253,6 +348,8 @@
   <script src="images.js"></script>
   <script src="sync.js"></script>
   <script src="ocr.js"></script>
+  <script src="questions.js"></script>
+  <script src="drafts.js"></script>
   <script src="review.js"></script>
   <script src="books.js"></script>
   <script src="main.js"></script>

@@ -5,7 +5,7 @@
 ## Bölmələr
 
 - **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
-  Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir. Mətndə bir hissəni `[[ ]]` içinə alsanız, təkrarda o hissə gizlənir.
+  Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir: fakt sual kimi göstərilir, toxunanda cavab açılır.
 - **Materiallar**: kitablardan cümlələr və parçalar. Kitab, müəllif, səhifə və sual ideyası yazılır. "Sualda istifadə olunub" işarəsi qoymaq olur.
 - **Kitablar**: PDF kitab əlavə edib proqramın içində oxuyursunuz.
   Mətni barmaqla seçəndə aşağıda **+ Fakt** və **+ Material** düymələri çıxır.
@@ -14,8 +14,19 @@
   - Qeydin yanında **📖 səh. 24** keçidi olur, ona basanda kitab həmin səhifədə açılır.
   - Skan olunmuş (şəkildən ibarət) səhifələrdə **🔤** düyməsi səhifəni mətnə çevirir.
   - Harada qaldığınız yadda qalır, başqa cihazda da həmin səhifədən davam edirsiniz.
-- **Təkrar**: kartlar qarışıq sıra ilə gəlir. Ekrana toxunanda cavab açılır, sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz.
-  "Bilmirdim" dediklərinizin hamısı **Bilmədiklərim** siyahısına düşür. Sonra bilsəniz, oradan çıxır.
+- **Suallarım**: öz suallarınız.
+  - **NHN**: sual, cavab, qəbul olunur / qəbul olunmur, şərh, mənbələr.
+  - **Xəmsə (Mövzular)**: mövzu və 10–50 xallıq 5 sual-cavab.
+  - Status (ideya / işlənir / hazır / oynanılıb), harada oynanıldığı, **📋 Mətn kimi köçür** düyməsi.
+  - Materialdan **→ Suala çevir** basanda mənbə avtomatik yazılır, material "istifadə olunub" olur.
+- **Qaralama**: ağlınıza gələni tez yazırsınız. Sonra onu Fakt, Material, NHN və ya Xəmsə sualına çevirirsiniz.
+  Qaralamanın altında "✓ Fakta çevrildi" kimi qeyd qalır, ona basanda yaranan qeyd açılır.
+- **Təkrar**: yalnız sual → cavab. Ekrana toxunanda cavab açılır, sonra "Bilirdim" və ya "Bilmirdim" seçirsiniz.
+  - Başlamazdan əvvəl seçirsiniz: bütün kartlar və ya Bilmədiklərim; mövzu teqləri; sual sayı; hər suala vaxt; yalnız ulduzlular.
+  - Teq rejimi: **VƏ** — seçilən teqlərin hamısı olan kartlar; **VƏ YA** — ən azı biri olan kartlar.
+  - Vaxt bitəndə sual "bilmədim" sayılır.
+  - "Bilmirdim" dediklərinizin hamısı **Bilmədiklərim** siyahısına düşür. Sonra bilsəniz, oradan çıxır.
+  - Hər təkrar **Arxiv**də gün və saatı ilə qalır. Arxivdən nəticəni görmək, eyni ayarla və ya yalnız səhvlərlə yenidən başlamaq olur.
 
 ## Rahatlıqlar
 
@@ -27,6 +38,8 @@
 - **# Teqlər**: teqin adını dəyişmək, iki teqi birləşdirmək və teqi silmək olur.
 - **★ Ulduz**: vacib qeydləri işarələmək, yalnız onları göstərmək və təkrar etmək olur.
 - **🎲 Təsadüfi**: hazırkı siyahıdan təsadüfi bir qeyd göstərir.
+- **Əlaqəli qeydlər**: qeydi açanda ortaq teqləri, sözləri və mənbəyi olan qeydlər göstərilir.
+- **🔗 Keçid**: hər qeydə link (məsələn, Vikipediya) əlavə etmək olur.
 - **Şəkillər**: hər qeydə şəkil əlavə etmək olur. Şəkillər kiçildilir və private repoda saxlanılır.
 - **Axtarış** Azərbaycan hərflərini tələb etmir: `seher` yazsanız, `şəhər` də tapılır.
 - **Qısayollar**:

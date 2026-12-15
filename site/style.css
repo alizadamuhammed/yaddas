@@ -294,14 +294,90 @@ body.reading { overflow: hidden; }
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
 .textLayer.selecting .endOfContent { top: 0; }
 
+/* ---------- Questions ---------- */
+.q-head { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; font-size: .8rem; }
+.q-kind { padding: 1px 8px; border-radius: 6px; font-weight: 700; background: var(--accent); color: #fff; }
+.q-kind.xemse { background: #7a4fa0; }
+@media (prefers-color-scheme: dark) { .q-kind { color: #111; } .q-kind.xemse { background: #c3a1e0; } }
+.q-status { padding: 1px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.q-status.ready { background: var(--used-soft); color: var(--used); }
+.q-status.played { background: var(--line); color: var(--muted); }
+.q-theme { font-weight: 700; margin: 0 0 4px; }
+.xemse-rows { margin: 0 0 4px; padding-left: 0; list-style: none; font-size: .93rem; display: grid; gap: 2px; }
+.xemse-rows b { color: #7a4fa0; display: inline-block; min-width: 2em; }
+.qtype-seg label { display: inline-flex !important; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer; }
+.xemse-edit { display: grid; gap: 8px; }
+.xrow { display: grid; grid-template-columns: 2.2em 1fr; gap: 4px 8px; align-items: start; }
+.xrow b { color: #7a4fa0; padding-top: 8px; }
+.xrow input { grid-column: 2; }
+.ext-link { color: var(--accent); text-decoration: none; }
+.ext-link:hover { text-decoration: underline; }
+
+/* ---------- Related ---------- */
+.related { background: var(--accent-soft); border-radius: 10px; padding: 8px 10px; font-size: .88rem; display: grid; gap: 4px; }
+.related-item {
+  display: flex; gap: 8px; align-items: baseline; text-align: left; white-space: normal; justify-content: flex-start;
+  padding: 6px 8px; border: none; background: var(--card); border-radius: 8px; font-size: .88rem; width: 100%;
+}
+.related-kind { font-size: .72rem; font-weight: 700; color: var(--accent); text-transform: uppercase; flex: none; }
+
+/* ---------- Drafts ---------- */
+#drafts { padding-top: 16px; }
+.quick { display: grid; gap: 8px; margin-bottom: 12px; }
+.quick button { justify-self: end; }
+.item.draft { padding-right: 14px; cursor: default; }
+.item.draft.done { opacity: .7; }
+.item.draft textarea { margin-bottom: 8px; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.conv { color: var(--used); font-weight: 600; font-size: inherit; }
+.badge.soft { background: var(--accent); }
+
+/* ---------- Review setup / archive ---------- */
+.setup { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px 14px; display: grid; gap: 12px; }
+.setup h3 { margin: 12px 0 0; }
+.setup-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.setup-row.col { flex-direction: column; align-items: stretch; }
+.setup-label { font-size: .85rem; color: var(--muted); min-width: 7.5em; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: fit-content; }
+.seg button, .seg label { border: none; border-radius: 0; padding: 6px 12px; font-size: .88rem; background: var(--card); }
+.seg button + button, .seg label + label { border-left: 1px solid var(--line); }
+.seg button.on, .seg label:has(input:checked) { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .seg button.on, .seg label:has(input:checked) { color: #111; } }
+.seg input[type=radio] { display: none; }
+.tag-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mode-row { display: grid; gap: 4px; }
+.start { width: 100%; }
+.center { text-align: center; }
+.learn-box { margin-top: 18px; }
+.learn-box summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.archive { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.archive .day { font-size: .8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-top: 10px; }
+.archive .session {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px;
+}
+.archive .session:hover { border-color: var(--accent); }
+.archive .time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.archive .what { display: grid; min-width: 0; }
+.archive .what > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive .score { white-space: nowrap; font-weight: 600; }
+.session-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 50vh; overflow-y: auto; font-size: .9rem; }
+.session-results li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--used-soft); }
+.session-results li.bad { background: var(--danger-soft); }
+.timer { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+.timer div { height: 100%; width: 100%; background: var(--danger); transform-origin: left; animation-name: countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.timeout { color: var(--danger); font-weight: 600; margin: 0; }
+
 [hidden] { display: none !important; }
 
 /* ---------- Phone ---------- */
 @media (max-width: 560px) {
   h1 { font-size: 1.25rem; }
   .top { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: calc(12px + env(safe-area-inset-top)); }
-  .tab { padding: 10px 7px; font-size: .95rem; }
-  .tabs { gap: 0; overflow-x: auto; scrollbar-width: none; }
+  /* six sections: two rows of three */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .tab { padding: 8px 4px; font-size: .92rem; text-align: center; white-space: nowrap; }
   .reader-bar { gap: 4px; padding-left: 6px; padding-right: 6px; }
   .reader-bar button { padding: 6px 8px; min-width: 32px; }
   #rd-page { width: 3.4em; }
