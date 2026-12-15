@@ -594,3 +594,28 @@ body.reading { overflow: hidden; }
 .pick-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex: none; background: var(--card); }
 .pick-foot .spacer { flex: 1; }
 label.menu-item { cursor: pointer; display: flex; align-items: center; }
+
+/* ---------- Friends' notes ---------- */
+#friends-dialog { display: none; width: min(760px, 100%); padding: 0; }
+#friends-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
+#friends-dialog .pick-tools select { width: auto; flex: none; padding: 4px 8px; }
+#friends-main { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+#friends-q { width: 100%; }
+#friends-msg:empty { display: none; }
+.friend-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.friend-card.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.friend-meta { display: flex; gap: 8px; align-items: center; font-size: .8rem; }
+.friend-who { font-weight: 700; color: var(--accent); }
+.friend-new { background: var(--accent); color: #fff; border-radius: 99px; padding: 1px 8px; font-weight: 700; }
+.friend-card .meta { margin: 0; font-size: .8rem; color: var(--muted); }
+.friend-card .note { margin: 0; font-size: .9rem; color: var(--muted); font-style: italic; white-space: pre-wrap; }
+.friend-card .pick-pics img { height: 120px; }
+.friend-card .pick-pics img.loading { width: 120px; background: var(--accent-soft); }
+.friend-actions { display: flex; justify-content: flex-end; }
+.friends-empty { text-align: center; padding: 20px 6px; }
+.friends-help { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.friends-help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+#friend-form { display: grid; gap: 8px; margin-top: 10px; }
+.friend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.friends-howto { font-size: .85rem; }
+.friends-howto ol { padding-left: 18px; margin: 4px 0; }

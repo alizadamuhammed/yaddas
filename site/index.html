@@ -122,6 +122,7 @@
         <button class="menu-item" data-go="tags"><span class="mi">#</span><span>Teqləri idarə et</span></button>
         <label class="menu-item filebtn" id="pack-label"><span class="mi">📦</span><span>Kart paketini aç (seçərək əlavə et)</span>
           <input type="file" id="file-pack" accept="application/json,.json" hidden></label>
+        <button class="menu-item" id="btn-friends"><span class="mi">👥</span><span>Dostların qeydləri</span><span class="badge soft" id="count-friends"></span></button>
         <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi">⚙</span><span>Ayarlar, sinxronizasiya, yedək</span></button>
       </div>
     </div>
@@ -415,6 +416,49 @@
     </div>
   </dialog>
 
+  <!-- Friends' notes (read-only, from their own repos) -->
+  <dialog id="friends-dialog">
+    <div class="view-head pick-head">
+      <div class="pick-title"><b>Dostların qeydləri</b><span id="friends-stat" class="muted"></span></div>
+      <span class="spacer"></span>
+      <button type="button" id="friends-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə">↻</button>
+      <button type="button" id="friends-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
+    </div>
+    <div class="pick-tools">
+      <select id="friends-who" aria-label="Dost"></select>
+      <button type="button" class="chip" data-ftype="fact">Faktlar</button>
+      <button type="button" class="chip" data-ftype="quote">Materiallar</button>
+      <button type="button" class="chip" data-ftype="question">Suallar</button>
+      <button type="button" class="chip" id="friends-only-new">Yalnız yenilər</button>
+    </div>
+    <div class="view-main" id="friends-main">
+      <input type="search" id="friends-q" placeholder="Dostların qeydlərində axtar…" autocomplete="off">
+      <p id="friends-msg" class="msg"></p>
+      <div id="friends-list"></div>
+      <details class="friends-help">
+        <summary>Dost əlavə et / sil</summary>
+        <div id="friends-manage"></div>
+        <form id="friend-form" autocomplete="off">
+          <label>Dostun adı <input name="fname" type="text" placeholder="məs. Orxan"></label>
+          <label>Onun məlumat reposu <input name="frepo" type="text" placeholder="istifadəçi/yaddas-data" autocapitalize="off" spellcheck="false"></label>
+          <label>Onun verdiyi token <span class="muted">(yalnız oxumaq üçün)</span>
+            <input name="ftoken" type="password" placeholder="github_pat_…"></label>
+          <p id="friend-form-msg" class="msg"></p>
+          <menu><span class="spacer"></span><button type="submit" class="primary">Əlavə et</button></menu>
+        </form>
+        <div class="muted friends-howto">
+          <p><b>Dost nə etməlidir:</b></p>
+          <ol>
+            <li>Bu saytı açsın, öz GitHub hesabında <b>private</b> repo (məs. <code>yaddas-data</code>) yaradıb Ayarlardan qoşsun. Onun qeydləri onun öz reposunda olacaq, sizinkilərlə qarışmayacaq.</li>
+            <li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token: yalnız həmin repo, <b>Contents: Read-only</b>.</li>
+            <li>Repo adını və bu yeni tokeni sizə göndərsin. (Bu token ilə yalnız oxumaq olar, heç nəyi dəyişmək olmaz. İstəsə istənilən vaxt silə bilər.)</li>
+          </ol>
+          <p>Siz də öz qeydlərinizi dosta göstərmək istəsəniz, eyni qaydada özünüz üçün yalnız oxumaq icazəli ikinci token yaradıb ona göndərin. Sinxronizasiya üçün istifadə etdiyiniz tokeni heç kimə verməyin.</p>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
   <dialog id="sync-dialog">
     <form id="sync-form">
       <h2>Ayarlar</h2>
@@ -458,6 +502,7 @@
   <script src="review.js"></script>
   <script src="home.js"></script>
   <script src="pack.js"></script>
+  <script src="friends.js"></script>
   <script src="books.js"></script>
   <script src="main.js"></script>
 </body>

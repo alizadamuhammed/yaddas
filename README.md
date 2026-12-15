@@ -89,6 +89,13 @@ Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da
 
 ☰ → **📦 Kart paketini aç** hazır kart faylını (namizəd faktlar, şəkilləri ilə birlikdə) açır. Hər kart üçün **✓ Qalsın** və ya **✕ Qalmasın** seçirsiniz, **Əlavə et** yalnız saxlananları qeydlərə köçürür. Seçimlər bu cihazda yadda qalır, ona görə seçməyi bir neçə dəfəyə bölmək olar; artıq əlavə olunmuş kartlar ikinci dəfə əlavə olunmur.
 
+### Dostların qeydləri
+
+Hər dost eyni saytı açıb **öz** private reposunu qoşur. Onun qeydləri öz reposunda, sizinkilər sizin reponuzda qalır, heç nə qarışmır.
+Dost sizə repo adını və **yalnız oxumaq** icazəli fine-grained token (Contents: Read-only) göndərir. Siz ☰ → **👥 Dostların qeydləri** → **Dost əlavə et** ilə onu əlavə edirsiniz.
+Orada dostların bütün fakt, material və suallarını görür, axtarır, istədiyinizi **➕ Mənə əlavə et** ilə öz qeydlərinizə köçürürsünüz. Yeni əlavə etdikləri "Yeni" kimi işarələnir.
+Dostların tokenləri yalnız bu cihazda saxlanılır və yalnız api.github.com-a göndərilir.
+
 Şəkillər `yaddas-data` reposunun `images/` qovluğuna, PDF kitablar isə `books/` qovluğuna yazılır.
 GitHub 100 MB-dan böyük faylları qəbul etmir. Belə bir kitab yalnız əlavə olunduğu cihazda qalır.
 
