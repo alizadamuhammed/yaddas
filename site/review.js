@@ -134,12 +134,12 @@ function reviewKey(e) {
 function renderReview() {
   const box = $('#review');
   if (rv) {
-    if (rv.i < rv.queue.length) box.replaceChildren(...reviewCardView());
-    else box.replaceChildren(...reviewSummaryView());
+    if (rv.i < rv.queue.length) box.replaceChildren(...reviewCardView().filter(Boolean));
+    else box.replaceChildren(...reviewSummaryView().filter(Boolean));
     return;
   }
   stopTimer();
-  box.replaceChildren(...reviewHomeView());
+  box.replaceChildren(...reviewHomeView().filter(Boolean));
 }
 
 // A row of choices; one is active.
