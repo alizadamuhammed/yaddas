@@ -72,6 +72,21 @@ function revealCard() {
   render();
 }
 
+// A tap on the card shows the answer. Done on pointerup, so a finger that moves a little
+// (which cancels a "click" on phones) still counts; "click" stays as a fallback for keyboards.
+function addTapReveal(card) {
+  let start = null;
+  card.addEventListener('pointerdown', e => { start = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  card.addEventListener('pointerup', e => {
+    if (!start) return;
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    const long = Date.now() - start.t > 1200;
+    start = null;
+    if (moved < 24 && !long && !e.target.closest('button, a')) revealCard();
+  });
+  card.addEventListener('pointercancel', () => { start = null; });
+}
+
 // After the answer shows: swipe right = "Bilirdim", left = "Bilmirdim".
 function addSwipe(card) {
   let x0 = null, dx = 0, pid = null;
@@ -168,11 +183,17 @@ function reviewKey(e) {
 function renderReview() {
   const box = $('#review');
   if (rv) {
+    // Background redraws (a sync finishing, for example) must not swap the card under a finger:
+    // redraw only when the card or its state changes.
+    const key = `${rv.started}|${rv.i}|${rv.revealed}|${rv.timedOut}|${rv.queue.length}|${rv.i < rv.queue.length}`;
+    if (box.dataset.key === key && box.firstChild) return;
+    box.dataset.key = key;
     if (rv.i < rv.queue.length) box.replaceChildren(...reviewCardView().filter(Boolean));
     else box.replaceChildren(...reviewSummaryView().filter(Boolean));
     return;
   }
   stopTimer();
+  delete box.dataset.key;
   box.replaceChildren(...reviewHomeView().filter(Boolean));
 }
 
@@ -266,6 +287,7 @@ function reviewCardView() {
   if (rv.flip) { cls += ' flip'; rv.flip = false; }
   else if (!rv.revealed && rv.enterFor !== rv.i) { cls += ' enter'; rv.enterFor = rv.i; }
   const card = el('div', { className: cls, tabIndex: 0, onclick: revealCard });
+  if (!rv.revealed) addTapReveal(card);
   if (it.tags?.length) { card.classList.add('tinted'); card.style = tagStyle(it.tags[0]); }
   if (rv.revealed && !rv.timedOut) addSwipe(card);
   card.append(el('p', { className: 'card-q', textContent: it.text }));
@@ -302,8 +324,7 @@ function reviewCardView() {
         ? el('div', { className: 'answer-btns' },
             el('button', { type: 'button', className: 'big no', textContent: '✗ Bilmirdim', onclick: () => answerCard(false) }),
             el('button', { type: 'button', className: 'big yes', textContent: '✓ Bilirdim', onclick: () => answerCard(true) }))
-        : el('div', { className: 'answer-btns' },
-            el('button', { type: 'button', className: 'big primary', textContent: 'Cavabı göstər', onclick: revealCard })),
+        : null,
   ];
 }
 
