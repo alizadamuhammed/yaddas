@@ -14,8 +14,30 @@ function loadLocal() {
   }
 }
 
+// A full device storage (QuotaExceededError) must not lose changes silently:
+// the records stay in memory, sync goes on, and a banner says what to do.
+let storeFailed = false;
 function saveLocal() {
-  localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, items }));
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, items }));
+    if (storeFailed) { storeFailed = false; showStoreWarn(); }
+    return true;
+  } catch (err) {
+    console.error('saveLocal', err);
+    storeFailed = true;
+    showStoreWarn();
+    return false;
+  }
+}
+
+function showStoreWarn() {
+  const bar = document.getElementById('store-warn');
+  if (!bar) return;
+  bar.hidden = !storeFailed;
+  bar.querySelector('span').textContent = storeFailed
+    ? 'Cihazın yaddaşı dolub: son dəyişikliklər bu cihazda saxlanılmadı. Səhifəni bağlamayın: '
+      + 'yedək çıxarın (☰ → Ayarlar → Yedəklə) və ya yer boşaldın. Sinxron qoşulubsa, qeydlər GitHub-a göndərilir.'
+    : '';
 }
 
 navigator.storage?.persist?.();

@@ -57,6 +57,8 @@ h3 { margin: 24px 0 10px; font-size: 1.05rem; }
 .sync[data-state=ok] { color: var(--used); }
 .sync[data-state=error] { color: var(--danger); border-color: var(--danger); }
 .sync[data-state=busy] { color: var(--accent); }
+.store-warn { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); font-size: .9rem; }
+.store-warn[hidden] { display: none; }
 .top-actions { display: flex; align-items: center; gap: 6px; }
 .icon-btn { padding: 4px 9px; border-radius: 999px; font-size: 1rem; line-height: 1.2; color: var(--muted); }
 .set-h { margin: 6px 0 -4px; font-size: .95rem; color: var(--accent); }
