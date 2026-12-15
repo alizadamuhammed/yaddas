@@ -65,6 +65,21 @@ function updateFriendsBadge() {
   $('#count-friends').textContent = n ? `${n} yeni` : '';
 }
 
+// Only the content of a friend's record is copied. Their own state (stars, review
+// progress, `used`, question status and venue, sharing, links to their books) stays theirs.
+const COPY_FIELDS = ['type', 'text', 'title', 'answer', 'prompt', 'tags', 'source', 'author', 'page',
+  'note', 'link', 'rows', 'qtype', 'theme', 'accept', 'reject', 'comment', 'sources'];
+function friendCopy(f, it, images) {
+  const now = Date.now();
+  const copy = { id: newId() };
+  for (const k of COPY_FIELDS) if (it[k] !== undefined) copy[k] = structuredClone(it[k]);
+  return Object.assign(copy, {
+    images, created: now, updated: now,
+    source: it.source || `Dost: ${f.name}`,
+    copiedFrom: { name: f.name, id: it.id },
+  });
+}
+
 // Copy a friend's record into my notes (with its pictures).
 async function copyFromFriend(f, it, btn) {
   btn.disabled = true;
@@ -77,14 +92,7 @@ async function copyFromFriend(f, it, btn) {
       await putImageRec({ path, blob, pending: true });
       paths.push(path);
     }
-    const now = Date.now();
-    const copy = {
-      ...it, id: newId(), images: paths, created: now, updated: now,
-      star: false, learn: false, misses: 0, copiedFrom: { name: f.name, id: it.id },
-      source: it.source || `Dost: ${f.name}`,
-    };
-    delete copy.reviews;
-    items = mergeItems(items, [copy]);
+    items = mergeItems(items, [friendCopy(f, it, paths)]);
     changed();
     btn.textContent = '✓ Əlavə olundu';
   } catch (err) {
