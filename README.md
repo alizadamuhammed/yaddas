@@ -85,6 +85,10 @@ Sildiyiniz qeyd digər cihazdan da silinir. `data.json`-un tarixçəsi GitHub-da
 
 **⚙ Ayarlar**dakı **Yedəklə / Yedəkdən bərpa et** düymələri JSON faylı ilə əl ilə yedək üçündür. Bu faylda şəkillər yoxdur, şəkillər yalnız GitHub reposunda saxlanılır.
 
+### Kart paketi
+
+☰ → **📦 Kart paketini aç** hazır kart faylını (namizəd faktlar, şəkilləri ilə birlikdə) açır. Hər kart üçün **✓ Qalsın** və ya **✕ Qalmasın** seçirsiniz, **Əlavə et** yalnız saxlananları qeydlərə köçürür. Seçimlər bu cihazda yadda qalır, ona görə seçməyi bir neçə dəfəyə bölmək olar; artıq əlavə olunmuş kartlar ikinci dəfə əlavə olunmur.
+
 Şəkillər `yaddas-data` reposunun `images/` qovluğuna, PDF kitablar isə `books/` qovluğuna yazılır.
 GitHub 100 MB-dan böyük faylları qəbul etmir. Belə bir kitab yalnız əlavə olunduğu cihazda qalır.
 

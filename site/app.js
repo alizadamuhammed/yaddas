@@ -861,7 +861,7 @@ document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', (
 const menuSheet = $('#menu-sheet');
 $('#btn-menu').addEventListener('click', () => menuSheet.showModal());
 $('#btn-menu-close').addEventListener('click', () => menuSheet.close());
-menuSheet.querySelectorAll('.menu-item').forEach(b => b.addEventListener('click', () => {
+menuSheet.querySelectorAll('.menu-item[data-go]').forEach(b => b.addEventListener('click', () => {
   menuSheet.close();
   const to = b.dataset.go;
   if (to === 'tags') $('#btn-tags').click();

@@ -550,3 +550,34 @@ body.reading { overflow: hidden; }
   .card { min-height: 52vh; }
   .card-q { font-size: 1.2rem; }
 }
+
+/* ---------- Card pack picker ---------- */
+#pick-dialog { display: none; width: min(760px, 100%); padding: 0; }
+#pick-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
+.pick-title { display: flex; flex-direction: column; min-width: 0; }
+.pick-title .muted { font-size: .8rem; }
+.pick-tools { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); flex: none; }
+.pick-tools .chip.on { background: var(--accent); color: #fff; }
+#pick-list { flex: 1; }
+.pick-group { font-size: .95rem; color: var(--accent); margin: 18px 0 8px; }
+.pick-group:first-child { margin-top: 0; }
+.pick-card { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; transition: border-color .15s, opacity .15s; }
+.pick-card.keep { border-color: #2e9d57; }
+.pick-card.drop { opacity: .5; }
+.pick-card.added { border-style: dashed; opacity: .7; }
+.pick-pics { display: flex; gap: 6px; margin-bottom: 8px; }
+.pick-pics img { height: 120px; max-width: 100%; object-fit: cover; border-radius: 10px; cursor: zoom-in; background: var(--accent-soft); }
+.pick-pics img.big { height: auto; width: 100%; object-fit: contain; cursor: zoom-out; }
+.pick-answer { font-size: 1.2rem; margin: 0 0 6px; }
+.pick-text { margin: 0; line-height: 1.5; white-space: pre-wrap; }
+.pick-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pick-check { margin: 8px 0 0; font-size: .85rem; color: #a5610b; }
+@media (prefers-color-scheme: dark) { .pick-check { color: #e7b15c; } }
+.pick-added { margin: 8px 0 0; color: #2e9d57; font-weight: 600; }
+.pick-actions { display: flex; gap: 8px; margin-top: 10px; }
+.pick-btn { flex: 1; padding: 10px; border-radius: 10px; font-weight: 600; }
+.pick-btn.keep.on { background: #2e9d57; border-color: #2e9d57; color: #fff; }
+.pick-btn.drop.on { background: #c0392b; border-color: #c0392b; color: #fff; }
+.pick-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex: none; background: var(--card); }
+.pick-foot .spacer { flex: 1; }
+label.menu-item { cursor: pointer; display: flex; align-items: center; }
