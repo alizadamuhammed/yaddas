@@ -151,6 +151,7 @@ qForm.addEventListener('input', e => {
 // ---------- List card ----------
 function renderQuestion(it, words = [], { inDialog = false } = {}) {
   const li = el('li', { className: 'item question', tabIndex: 0 });
+  li.dataset.id = it.id;
   li.append(el('button', {
     type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',

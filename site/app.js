@@ -226,6 +226,7 @@ function toggleTag(t) {
   state.tags.has(t) ? state.tags.delete(t) : state.tags.add(t);
   state.view = 'list';
   $('#random-dialog').open && $('#random-dialog').close();
+  viewDialog.open && viewDialog.close();
   render();
 }
 
@@ -303,24 +304,28 @@ function render() {
     : 'Heç nə tapılmadı.';
 }
 
-function renderItem(it, words = [], { inDialog = false } = {}) {
-  if (it.type === 'question') return renderQuestion(it, words, { inDialog });
+function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
+  if (it.type === 'question' && mode !== 'related') return renderQuestion(it, words, { inDialog });
   const li = el('li', { className: 'item ' + it.type, tabIndex: 0 });
+  li.dataset.id = it.id;
+  const inView = mode === 'view' || mode === 'related';
 
-  li.append(el('button', {
+  if (!inView) li.append(el('button', {
     type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
     onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
   }));
+  if (mode === 'related') li.append(el('span', { className: 'related-kind', textContent: TYPE_LABEL[it.type] }));
   // A fact with an answer reads like a card: the answer is the title, the fact under it.
-  const hidden = it.type === 'fact' && it.answer && !answerShown(it);
-  if (it.type === 'fact' && it.answer) {
+  const hidden = !inView && it.type === 'fact' && it.answer && !answerShown(it);
+  const title = it.type === 'question' ? (it.qtype === 'xemse' ? `Xəmsə: ${it.theme || ''}` : it.answer) : (it.type === 'fact' && it.answer);
+  if (title) {
     li.classList.add('has-title');
     li.append(hidden
       ? el('p', { className: 'title hidden-answer', textContent: '• • •', title: 'Cavabı görmək üçün toxunun' })
-      : el('p', { className: 'title' }, highlighted(it.answer, words)));
+      : el('p', { className: 'title' }, highlighted(title, words)));
   }
-  li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
+  if (it.text) li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
 
   const meta = [];
   if (it.source) meta.push(it.source);
@@ -346,11 +351,13 @@ function renderItem(it, words = [], { inDialog = false } = {}) {
     ...it.images.map(p => thumb(p, { onclick: e => { e.stopPropagation(); openLightbox(p); } }))));
   if (it.tags?.length) li.append(el('div', { className: 'tags' }, ...it.tags.map(t => tagChip(t, { on: state.tags.has(t) }))));
 
-  // While the answer is hidden, the first tap only reveals it; the next one opens the editor.
+  // While the answer is hidden, the first tap only reveals it; the next one opens the card.
   const open = () => {
+    if (mode === 'view') return;
+    if (mode === 'related') { goToItem(it); return; }
     if (hidden) { revealed.add(it.id); inDialog ? showRandom(it) : li.replaceWith(renderItem(it, words)); return; }
     if (inDialog) $('#random-dialog').close();
-    openEditor(it);
+    openView(it);
   };
   li.addEventListener('click', open);
   li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) open(); });
@@ -611,6 +618,72 @@ function renderRelated() {
   const list = relatedTo(ref);
   $('#related').hidden = !list.length;
   $('#related-list').replaceChildren(...relatedList(list, it => { dialog.close(); openAny(it); }));
+}
+
+// ---------- Viewing a record ----------
+const viewDialog = $('#view-dialog');
+let viewingId = null;
+function openView(it) {
+  viewingId = it.id;
+  revealed.add(it.id);
+  renderView();
+  if (!viewDialog.open) viewDialog.showModal();
+  $('.view-main').scrollTop = 0;
+}
+function renderView() {
+  const it = viewingId && byId(viewingId);
+  if (!it || it.deleted) { viewDialog.open && viewDialog.close(); return; }
+  $('#view-kind').textContent = TYPE_LABEL[it.type];
+  $('#view-body').replaceChildren(renderItem(it, [], { mode: 'view' }));
+  $('#view-star').textContent = it.star ? '★ Vacibdir' : '☆ Vacib et';
+  $('#view-star').classList.toggle('on', !!it.star);
+  const rel = relatedTo(it, 3);
+  $('#view-related').hidden = !rel.length;
+  $('#view-related-list').replaceChildren(...rel.map(r => renderItem(r, [], { mode: 'related' })));
+}
+$('#view-close').addEventListener('click', () => viewDialog.close());
+viewDialog.addEventListener('click', e => { if (e.target === viewDialog) viewDialog.close(); });  // tap outside
+$('#view-edit').addEventListener('click', () => { const it = byId(viewingId); viewDialog.close(); if (it) openEditor(it); });
+$('#view-star').addEventListener('click', () => { const it = byId(viewingId); if (!it) return; touch(it, { star: !it.star }); changed(); renderView(); });
+$('#view-img').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  const it = byId(viewingId);
+  if (!it || !files.length) return;
+  const label = $('#view-img-label');
+  label.firstChild.textContent = 'Hazırlanır… ';
+  try {
+    const added = [];
+    for (const f of files) added.push(await addImage(f));
+    touch(it, { images: [...(it.images || []), ...added] });
+    changed();
+  } catch {
+    alert('Şəkil oxunmadı.');
+  }
+  label.firstChild.textContent = '🖼 Şəkil əlavə et';
+  renderView();
+});
+
+// Show a record in its list: right tab, no filters hiding it, scrolled into view and highlighted.
+function goToItem(it) {
+  viewDialog.open && viewDialog.close();
+  Object.assign(state, { type: it.type, source: null, star: false, view: 'list', query: '', used: 'all', qtype: 'all', qstatus: 'all' });
+  state.tags.clear();
+  $('#search').value = '';
+  for (const id of ['filter-used', 'filter-qtype', 'filter-qstatus']) $('#' + id).value = 'all';
+  revealed.add(it.id);
+  render();
+  const li = document.querySelector(`#list li[data-id="${CSS.escape(it.id)}"]`);
+  if (!li) return;
+  // Wait a moment: closing the dialog moves focus back to the old card and would undo the scroll.
+  setTimeout(() => {
+    li.focus({ preventScroll: true });
+    const far = Math.abs(li.getBoundingClientRect().top) > innerHeight * 2;
+    li.scrollIntoView({ behavior: far ? 'auto' : 'smooth', block: 'center' });
+    li.classList.remove('flash');
+    void li.offsetWidth;   // restart the animation
+    li.classList.add('flash');
+  }, 60);
 }
 
 // Open any record in its own editor.

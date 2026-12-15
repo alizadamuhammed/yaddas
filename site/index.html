@@ -269,6 +269,29 @@
   </dialog>
 
   <!-- Random record -->
+  <!-- Viewing a fact or material: edit only on request -->
+  <dialog id="view-dialog">
+    <div class="view-head">
+      <span id="view-kind" class="muted"></span>
+      <span class="spacer"></span>
+      <button type="button" id="view-edit" class="primary small">✎ Redaktə et</button>
+      <button type="button" id="view-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
+    </div>
+    <div class="view-main">
+      <ul class="list" id="view-body"></ul>
+      <div class="view-actions">
+        <button type="button" id="view-star" class="chip"></button>
+        <label class="filebtn chip" id="view-img-label">🖼 Şəkil əlavə et
+          <input type="file" id="view-img" accept="image/*" multiple hidden>
+        </label>
+      </div>
+      <section id="view-related" hidden>
+        <h3>Əlaqəli qeydlər</h3>
+        <ul class="list" id="view-related-list"></ul>
+      </section>
+    </div>
+  </dialog>
+
   <dialog id="random-dialog">
     <form>
       <h2>🎲 Təsadüfi</h2>

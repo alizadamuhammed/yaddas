@@ -7,7 +7,9 @@
 - **Faktlar**: yadda saxlamaq istədiyiniz faktlar. Mənbə, teq, şəkil əlavə etmək olur.
   Fakta **Cavab** yazsanız, o, təkrar üçün karta çevrilir: fakt sual kimi göstərilir, toxunanda cavab açılır.
   - Siyahıda cavab yuxarıda iri və qalın başlıq kimi, fakt isə onun altında yazılır.
-  - Cavablar əvvəlcə gizlidir (• • •). Karta bir dəfə toxunanda cavab açılır, ikinci toxunuşda redaktə açılır.
+  - Cavablar əvvəlcə gizlidir (• • •). Karta bir dəfə toxunanda cavab açılır, ikinci toxunuşda kart açılır.
+  - Açılan kartda: **✎ Redaktə et**, **☆ Vacib et**, **🖼 Şəkil əlavə et** və 3 əlaqəli qeyd tam mətni ilə.
+    Əlaqəli qeydə basanda siyahı həmin qeydin üstünə sürüşür və o qeyd işıqlanır.
     **👁 Cavabları göstər** hamısını birdən açır. Axtarış zamanı cavablar həmişə görünür.
   - **Sıralama:** ən yeni (proqram hər açılanda belədir), ən köhnə, son dəyişən, A–Z.
     **🔀 Qarışdır** siyahını təsadüfi düzür, hər basanda yeni sıra.
@@ -43,7 +45,7 @@
 - **# Teqlər**: teqin adını dəyişmək, iki teqi birləşdirmək və teqi silmək olur.
 - **★ Ulduz**: vacib qeydləri işarələmək, yalnız onları göstərmək və təkrar etmək olur.
 - **🎲 Təsadüfi**: hazırkı siyahıdan təsadüfi bir qeyd göstərir.
-- **Əlaqəli qeydlər**: qeydi açanda ortaq teqləri, sözləri və mənbəyi olan qeydlər göstərilir.
+- **Əlaqəli qeydlər**: qeydi açanda ortaq teqləri, sözləri və mənbəyi olan 3 qeyd göstərilir.
 - **🔗 Keçid**: hər qeydə link (məsələn, Vikipediya) əlavə etmək olur.
 - **Şəkillər**: hər qeydə şəkil əlavə etmək olur. Şəkillər kiçildilir və private repoda saxlanılır.
 - **Axtarış** Azərbaycan hərflərini tələb etmir: `seher` yazsanız, `şəhər` də tapılır.
