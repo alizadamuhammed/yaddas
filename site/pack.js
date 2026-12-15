@@ -7,9 +7,13 @@ const pickDialog = $('#pick-dialog');
 let pack = null;          // the opened file
 let pickMarks = {};       // card id -> 'keep' | 'drop'
 let pickOnlyOpen = false;
+let pickWhy = {};          // card id -> why it was dropped (optional)
 
 const pickKey = () => `yaddas.pick.${pack.id}`;
-const savePickMarks = () => localStorage.setItem(pickKey(), JSON.stringify(pickMarks));
+const savePickMarks = () => {
+  localStorage.setItem(pickKey(), JSON.stringify(pickMarks));
+  localStorage.setItem(pickKey() + '.why', JSON.stringify(pickWhy));
+};
 const inNotes = id => !!byId(id) && !byId(id).deleted;
 
 function packStats() {
@@ -28,6 +32,8 @@ function renderPickStats() {
   $('#pick-save').disabled = !s.keep;
   $('#pick-foot-note').textContent = s.open ? `${s.open} kart hələ seçilməyib` : 'Hamısı seçilib';
   $('#pick-only-open').classList.toggle('on', pickOnlyOpen);
+  $('#pick-send-drop').textContent = `📤 Qalmasınları göndər (${s.drop})`;
+  $('#pick-send-drop').disabled = !s.drop;
 }
 
 function pickCard(c) {
@@ -57,6 +63,11 @@ function pickCard(c) {
     },
   }, label);
   card.append(el('div', { className: 'pick-actions' }, btn('keep', '✓ Qalsın'), btn('drop', '✕ Qalmasın')));
+  if (pickMarks[c.id] === 'drop') {
+    const why = el('input', { type: 'text', className: 'pick-why', placeholder: 'Niyə? (istəyə görə)', value: pickWhy[c.id] || '' });
+    why.addEventListener('input', () => { pickWhy[c.id] = why.value; if (!why.value.trim()) delete pickWhy[c.id]; savePickMarks(); });
+    card.append(why);
+  }
   return card;
 }
 
@@ -83,6 +94,7 @@ function openPack(data) {
   if (!Array.isArray(data?.items) || !data.id) throw new Error('format');
   pack = data;
   try { pickMarks = JSON.parse(localStorage.getItem(pickKey())) || {}; } catch { pickMarks = {}; }
+  try { pickWhy = JSON.parse(localStorage.getItem(pickKey() + '.why')) || {}; } catch { pickWhy = {}; }
   pickOnlyOpen = false;
   renderPick();
   pickDialog.showModal();
@@ -135,3 +147,26 @@ $('#pick-all-clear').addEventListener('click', () => {
   pickMarks = {}; savePickMarks(); renderPick();
 });
 $('#pick-only-open').addEventListener('click', () => { pickOnlyOpen = !pickOnlyOpen; renderPick(); });
+
+// The dropped cards as plain text, to send back to whoever prepared the pack.
+function droppedText() {
+  const dropped = pack.items.filter(c => pickMarks[c.id] === 'drop');
+  const lines = [`${pack.title || pack.id} — qalmasın dediyim kartlar (${dropped.length}):`, ''];
+  for (const c of dropped) {
+    lines.push(`• ${c.id.replace(/^p\d+-/, '').replace(/-/g, '.')} — ${c.answer}`);
+    if (pickWhy[c.id]?.trim()) lines.push(`  Niyə: ${pickWhy[c.id].trim()}`);
+  }
+  return lines.join('\n');
+}
+$('#pick-send-drop').addEventListener('click', async () => {
+  const text = droppedText();
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Qalmasın dediyim kartlar', text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); alert('Siyahı kopyalandı. İndi istədiyiniz yerə yapışdırın.'); return; } catch {}
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `${pack.id}-qalmasin.txt` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});

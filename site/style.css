@@ -563,7 +563,7 @@ body.reading { overflow: hidden; }
 .pick-group:first-child { margin-top: 0; }
 .pick-card { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 12px; transition: border-color .15s, opacity .15s; }
 .pick-card.keep { border-color: #2e9d57; }
-.pick-card.drop { opacity: .5; }
+.pick-card.drop > :not(.pick-actions):not(.pick-why) { opacity: .45; }
 .pick-card.added { border-style: dashed; opacity: .7; }
 .pick-pics { display: flex; gap: 6px; margin-bottom: 8px; }
 .pick-pics img { height: 120px; max-width: 100%; object-fit: cover; border-radius: 10px; cursor: zoom-in; background: var(--accent-soft); }
@@ -581,3 +581,4 @@ body.reading { overflow: hidden; }
 .pick-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex: none; background: var(--card); }
 .pick-foot .spacer { flex: 1; }
 label.menu-item { cursor: pointer; display: flex; align-items: center; }
+.pick-why { width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; font-size: .9rem; }

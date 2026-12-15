@@ -1,5 +1,5 @@
 // Network first, so a new version shows up right away; cache as offline fallback.
-const CACHE = 'yaddas-v13';
+const CACHE = 'yaddas-v14';
 const CDN_CACHE = 'yaddas-cdn-v1';
 const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'questions.js', 'drafts.js', 'review.js', 'home.js', 'pack.js', 'books.js', 'main.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
