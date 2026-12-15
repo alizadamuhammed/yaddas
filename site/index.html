@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yaddaş dəftəri</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Yaddaş dəftəri</h1>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-type="fact" role="tab">Faktlar <span class="count" id="count-fact">0</span></button>
+      <button class="tab" data-type="quote" role="tab">Sual materialı <span class="count" id="count-quote">0</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="toolbar">
+      <input type="search" id="search" placeholder="Axtar: mətn, mənbə, teq…" autocomplete="off">
+      <select id="filter-used" hidden>
+        <option value="all">Hamısı</option>
+        <option value="unused">İstifadə olunmayıb</option>
+        <option value="used">Sualda istifadə olunub</option>
+      </select>
+      <button id="btn-add" class="primary">+ Yeni</button>
+    </section>
+
+    <section class="tagbar">
+      <div id="active-tags"></div>
+      <details>
+        <summary>Bütün teqlər</summary>
+        <div id="tag-cloud"></div>
+      </details>
+    </section>
+
+    <p id="result-info" class="muted"></p>
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="empty" hidden></p>
+  </main>
+
+  <footer class="bottom">
+    <button id="btn-export">Yedəklə (JSON yüklə)</button>
+    <label class="filebtn">Yedəkdən bərpa et
+      <input type="file" id="file-import" accept="application/json,.json" hidden>
+    </label>
+    <span class="muted">Məlumatlar yalnız bu brauzerdə saxlanılır. Vaxtaşırı yedəkləyin.</span>
+  </footer>
+
+  <dialog id="editor">
+    <form id="form" method="dialog">
+      <h2 id="form-title">Yeni fakt</h2>
+      <label>Mətn
+        <textarea name="text" rows="6" required></textarea>
+      </label>
+      <div class="row">
+        <label>Mənbə <span class="muted" data-only="quote">(kitab, məqalə)</span>
+          <input name="source" type="text">
+        </label>
+        <label data-only="quote">Müəllif
+          <input name="author" type="text">
+        </label>
+        <label data-only="quote" class="narrow">Səhifə
+          <input name="page" type="text">
+        </label>
+      </div>
+      <label>Teqlər <span class="muted">(vergüllə ayırın)</span>
+        <input name="tags" type="text" list="tag-suggestions" autocomplete="off" placeholder="tarix, coğrafiya, ədəbiyyat">
+        <datalist id="tag-suggestions"></datalist>
+      </label>
+      <label>Qeyd <span class="muted" data-only="quote">(sual ideyası)</span>
+        <textarea name="note" rows="3"></textarea>
+      </label>
+      <label class="check" data-only="quote">
+        <input name="used" type="checkbox"> Bu material sualda istifadə olunub
+      </label>
+      <menu>
+        <button type="button" id="btn-delete" class="danger" hidden>Sil</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-cancel">Ləğv et</button>
+        <button type="submit" class="primary">Yadda saxla</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
