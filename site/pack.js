@@ -11,8 +11,8 @@ let pickWhy = {};          // card id -> why it was dropped (optional)
 
 const pickKey = () => `yaddas.pick.${pack.id}`;
 const savePickMarks = () => {
-  localStorage.setItem(pickKey(), JSON.stringify(pickMarks));
-  localStorage.setItem(pickKey() + '.why', JSON.stringify(pickWhy));
+  lsSet(pickKey(), JSON.stringify(pickMarks));
+  lsSet(pickKey() + '.why', JSON.stringify(pickWhy));
 };
 const inNotes = id => !!byId(id) && !byId(id).deleted;
 
@@ -202,7 +202,7 @@ async function savePick() {
       paths.push(p);
     }
     add.push({
-      id: c.id, type: c.type || 'fact', text: c.text || '', answer: c.answer || '', tags: c.tags || [],
+      id: c.id, type: TYPES.includes(c.type) ? c.type : 'fact', text: c.text || '', answer: c.answer || '', tags: c.tags || [],
       source: c.source || '', note: c.note || '', link: c.link || '', star: false, images: paths,
       created: now + i, updated: now + i,   // keep the pack's order among "newest first"
     });

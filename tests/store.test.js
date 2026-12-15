@@ -47,3 +47,28 @@ test('kvota dolanda: xəbərdarlıq görünür, qeyd yaddaşda qalır, render v�
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('ayar açarları (localStorage.setItem) dolanda xəta atmır, xəbərdarlıq çıxır', async () => {
+  const { ctx, page, errors } = await openApp(browser, srv.base);
+  const r = await page.evaluate(() => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k !== STORE_KEY) throw new DOMException('full', 'QuotaExceededError');
+      return orig.call(this, k, v);
+    };
+    const out = [];
+    for (const fn of [() => saveRvOpts(), () => saveBookPos('b1', 3), () => saveFriends(), () => savePickMarks && (pack = { id: 'p', items: [] }, savePickMarks()),
+      () => lsSet('yaddas.sync.last', 1)]) {
+      try { fn(); out.push('ok'); } catch (e) { out.push(e.message); }
+    }
+    const shown = !$('#store-warn').hidden && $('#store-warn').textContent;
+    Storage.prototype.setItem = orig;
+    lsSet('yaddas.sync.last', 2); saveRvOpts(); saveBookPos('b1', 3); saveFriends(); savePickMarks();
+    return { out, shown, after: $('#store-warn').hidden };
+  });
+  assert.deepEqual(r.out, ['ok', 'ok', 'ok', 'ok', 'ok']);
+  assert.match(r.shown, /bəzi ayarlar/);
+  assert.equal(r.after, true, 'hamısı yenidən yazılanda xəbərdarlıq gizlənir');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

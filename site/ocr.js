@@ -121,7 +121,7 @@ $('#ocr-input').addEventListener('change', e => {
   e.target.value = '';
   if (f) runOcr(f);
 });
-ocrLang.addEventListener('change', () => localStorage.setItem(OCR_LANG_KEY, ocrLang.value));
+ocrLang.addEventListener('change', () => lsSet(OCR_LANG_KEY, ocrLang.value));
 $('#btn-ocr-selection').addEventListener('click', () => {
   const { selectionStart: s, selectionEnd: e, value } = ocrText;
   if (s === e) { ocrStatus.textContent = 'Əvvəlcə mətndən bir hissə seçin, ya da “Hamısını götür” basın.'; return; }

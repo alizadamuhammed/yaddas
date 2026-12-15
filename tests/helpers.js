@@ -63,6 +63,7 @@ async function fakeGithub(ctx, { items = [] } = {}) {
       }
     }
     if (p.startsWith('/contents/images/') && req.method() === 'PUT') {
+      gh.imagePuts = (gh.imagePuts || 0) + 1;
       if (gh.failImage) return gh.failImage(route, json);
       gh.files.set(p, true);
       return json(201, { content: {} });

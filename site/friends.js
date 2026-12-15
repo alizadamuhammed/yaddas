@@ -9,7 +9,7 @@ let friends = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]'); // [{ name,
 const friendData = new Map();   // repo -> { items, at } (this session only)
 let fview = { who: 'all', type: 'fact', q: '', onlyNew: false };
 
-const saveFriends = () => localStorage.setItem(FRIENDS_KEY, JSON.stringify(friends));
+const saveFriends = () => lsSet(FRIENDS_KEY, JSON.stringify(friends));
 const friendsDialog = $('#friends-dialog');
 
 async function friendGet(f, path, accept = 'application/vnd.github.object+json') {
@@ -207,6 +207,8 @@ $('#friend-form').addEventListener('submit', async e => {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { msg.textContent = 'Repo “istifadəçi/ad” formatında olmalıdır.'; return; }
   if (syncCfg && repo.toLowerCase() === syncCfg.repo.toLowerCase()) { msg.textContent = 'Bu sizin öz reponuzdur.'; return; }
   if (friends.some(f => f.repo.toLowerCase() === repo.toLowerCase())) { msg.textContent = 'Bu dost artıq var.'; return; }
+  const bad = tokenProblem(token);
+  if (bad) { msg.textContent = bad; return; }
   msg.textContent = 'Yoxlanılır…';
   try {
     const f = { name, repo, token, seen: Date.now() };   // only later additions count as new

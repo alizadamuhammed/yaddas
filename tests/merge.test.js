@@ -18,7 +18,8 @@ test('mergeItems: tanımadığı tipi saxlayır, id-siz olanları atır, yenisi 
   const { ctx, page } = await openApp(browser, srv.base);
   const out = await page.evaluate(([f, c]) => {
     const local = [{ ...f }, { id: 'c1', type: 'collection', text: 'köhnə', updated: 1 }];
-    const remote = [c, { type: 'fact', text: 'id yoxdur' }, null, { id: 'x1', type: 'yeni-tip', updated: 5 }];
+    const remote = [c, { type: 'fact', text: 'id yoxdur' }, null, { id: 'x1', type: 'yeni-tip', updated: 5 },
+      { id: 'z1', text: 'tipsiz' }, { id: 'z2', type: 7 }, { id: 'z3', type: null }];
     return mergeItems(local, remote).sort((a, b) => (a.id < b.id ? -1 : 1));
   }, [FACT, ALIEN]);
   assert.deepEqual(out.map(i => i.id), ['c1', 'f1', 'x1']);
@@ -60,7 +61,7 @@ test('UI tanımadığı tipi göstərmir, amma saxlanılır və yedəyə düşü
   await ctx.close();
 });
 
-test('GitHub sinxronu: köhnə versiya data.json-dakı tanımadığı tipi silmir', async () => {
+test('GitHub sinxronu: yeni versiya data.json-dakı tanımadığı tipi saxlayır və geri yazır', async () => {
   const TOMB = { id: 'del1', type: 'collection', deleted: true, updated: T };
   const { ctx, page, errors, extra: gh } = await openApp(browser, srv.base, {
     setup: c => fakeGithub(c, { items: [ALIEN, TOMB] }),
@@ -85,6 +86,39 @@ test('GitHub sinxronu: köhnə versiya data.json-dakı tanımadığı tipi silmi
   await page.evaluate(() => runSync());
   await synced();
   assert.equal(gh.puts.length, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('bərpa faylı: tipi sətir olmayan zibil qeydlər əlavə olunmur', async () => {
+  const { ctx, page, errors } = await openApp(browser, srv.base);
+  const file = JSON.stringify({ version: 1, items: [FACT, ALIEN, { id: 'z1', text: 'tipsiz' }, { id: 'z2', type: 5 }, { id: 'z3', type: { a: 1 } }] });
+  page.on('dialog', d => d.accept());
+  await page.setInputFiles('#file-import', { name: 'yedek.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+  await page.waitForFunction(() => items.length >= 2);
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem(STORE_KEY)).items.map(i => i.id).sort());
+  assert.deepEqual(ids, ['c1', 'f1']);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('kart paketi: naməlum tipli kart fakt kimi əlavə olunur və görünür', async () => {
+  const { ctx, page, errors } = await openApp(browser, srv.base);
+  page.on('dialog', d => d.accept());
+  const types = await page.evaluate(async () => {
+    openPack({ id: 'p1', items: [
+      { id: 'k1', type: 'collection', text: 'Naməlum tipli kart', answer: 'A' },
+      { id: 'k2', text: 'Tipsiz kart' },
+      { id: 'k3', type: 'quote', text: 'Material kartı' },
+    ] });
+    for (const id of ['k1', 'k2', 'k3']) pickMarks[id] = 'keep';
+    await savePick();
+    return ['k1', 'k2', 'k3'].map(id => byId(id).type);
+  });
+  assert.deepEqual(types, ['fact', 'fact', 'quote']);
+  const list = await page.evaluate(() => { $('#pick-dialog')?.close?.(); go('fact'); return $('#list').textContent; });
+  assert.match(list, /Naməlum tipli kart/);
+  assert.match(list, /Tipsiz kart/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

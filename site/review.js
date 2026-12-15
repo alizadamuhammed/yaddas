@@ -11,7 +11,7 @@ const rvOpts = Object.assign(
   { tags: [], mode: 'and', only: 'all', star: false, count: 20, timer: 0 },
   JSON.parse(localStorage.getItem(RV_OPTS_KEY) || '{}'),
 );
-const saveRvOpts = () => localStorage.setItem(RV_OPTS_KEY, JSON.stringify(rvOpts));
+const saveRvOpts = () => lsSet(RV_OPTS_KEY, JSON.stringify(rvOpts));
 
 let rv = null;      // current session
 let rvTimer = 0;    // per-question countdown

@@ -20,6 +20,7 @@ function loadLocal() {
 // A full device storage (QuotaExceededError) must not lose changes silently:
 // the records stay in memory, sync goes on, and a banner says what to do.
 let storeFailed = false;
+const lsFailed = new Set();   // other keys (settings, positions) that could not be saved
 function saveLocal() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, items }));
@@ -33,13 +34,29 @@ function saveLocal() {
   }
 }
 
+// Every other localStorage write: never throws; a failure shows the same banner.
+function lsSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    if (lsFailed.delete(key)) showStoreWarn();
+    return true;
+  } catch (err) {
+    console.error('localStorage', key, err);
+    lsFailed.add(key);
+    showStoreWarn();
+    return false;
+  }
+}
+
 function showStoreWarn() {
   const bar = document.getElementById('store-warn');
   if (!bar) return;
-  bar.hidden = !storeFailed;
+  const show = storeFailed || lsFailed.size > 0;
+  bar.hidden = !show;
   bar.querySelector('span').textContent = storeFailed
     ? 'Cihazın yaddaşı dolub: son dəyişikliklər bu cihazda saxlanılmadı. Səhifəni bağlamayın: '
       + 'yedək çıxarın (☰ → Ayarlar → Yedəklə) və ya yer boşaldın. Sinxron qoşulubsa, qeydlər GitHub-a göndərilir.'
+    : show ? 'Cihazın yaddaşı dolub: bəzi ayarlar bu cihazda saxlanılmadı. Yer boşaldın (☰ → Ayarlar → Yedəklə ilə yedək çıxarmaq tövsiyə olunur).'
     : '';
 }
 
@@ -66,11 +83,12 @@ function touch(it, patch) {
 }
 
 // Merge two lists by id; the newer `updated` wins. Records of unknown kinds are kept
-// (not dropped), so an older version never deletes them from data.json.
+// (not dropped), so an older version never deletes them from data.json. A record must
+// have an id and a string type; anything else (junk in a backup file) is dropped.
 function mergeItems(local, remote) {
   const map = new Map(local.map(i => [i.id, i]));
   for (const it of remote) {
-    if (!it?.id) continue;
+    if (!it?.id || typeof it.type !== 'string') continue;
     const cur = map.get(it.id);
     if (!cur || (it.updated || 0) > (cur.updated || 0)) map.set(it.id, it);
   }
@@ -81,13 +99,24 @@ function mergeItems(local, remote) {
 // words it differently: Chrome "Failed to fetch", Safari "Load failed",
 // Firefox "NetworkError when attempting to fetch resource". An HTTP answer (err.status) is not one.
 // fetch() itself rejects only with a TypeError, so any other TypeError counts too,
-// unless it reads like a bug in our code ("x is undefined", "not a function").
+// unless it reads like a bug in our code ("x is undefined", "not a function") or a bad
+// request (a token with a non-Latin or invisible character: "non ISO-8859-1 code point",
+// Firefox "Cannot convert value ... to ByteString"); those keep their own message.
 function isNetworkError(err) {
   if (!err || err.status) return false;
   if (['AbortError', 'TimeoutError', 'NetworkError'].includes(err.name)) return true;
   const msg = String(err.message || '');
   if (/failed to fetch|fetch failed|load failed|networkerror|network ?error|network request failed|network connection was lost|internet connection appears to be offline/i.test(msg)) return true;
-  return err instanceof TypeError && !/undefined|null|not a function|not iterable|cannot read|cannot set|is not|invalid/i.test(msg);
+  return err instanceof TypeError
+    && !/undefined|null|not a function|not iterable|cannot read|cannot set|is not|invalid|failed to execute|failed to parse|iso-8859|bytestring|cannot convert|circular|cannot mix|cannot have body/i.test(msg);
+}
+
+// A GitHub token is printable ASCII only; a pasted space, Azerbaijani letter or an invisible
+// character would make fetch() fail with a confusing error.
+function tokenProblem(token) {
+  if (!token) return 'Tokeni yazın.';
+  if (!/^[\x21-\x7e]+$/.test(token)) return 'Tokendə icazəsiz simvol var (boşluq, Azərbaycan hərfi və ya görünməz simvol). Tokeni GitHub-dan yenidən kopyalayıb yapışdırın.';
+  return null;
 }
 
 // ---------- Text helpers ----------

@@ -87,19 +87,34 @@ async function downloadImage(path) {
   return res.blob();
 }
 
-// Upload files added on this device. A file GitHub keeps refusing (an HTTP 4xx answer,
-// e.g. a PDF too big) is given up after 3 tries, so it never blocks the notes.
-// Network trouble and server errors (5xx) never count as a try: the file stays pending.
+// Upload files added on this device. Nothing may block the notes or upload forever:
+// - no internet: stop, try again on the next sync (never counts, Safari says "Load failed");
+// - GitHub refuses the file (4xx, e.g. too big): given up after 3 tries;
+// - busy or rate-limited (408, 409, 429): not counted, wait a minute;
+// - server error (5xx) or anything else (blob unreadable, out of memory): counted
+//   separately, waiting longer each time (1, 2, 4 … min, at most 6 h), given up after 10.
+const UPLOAD_HARD_TRIES = 3, UPLOAD_SOFT_TRIES = 10;
+const uploadWait = n => Math.min(60e3 * 2 ** Math.max(0, n - 1), 6 * 3600e3);
+
 async function uploadPendingFiles(filter) {
-  for (const rec of (await pendingImages()).filter(r => filter(r.path))) {
+  const now = Date.now();
+  for (const rec of (await pendingImages()).filter(r => filter(r.path) && !(r.nextTry > now))) {
     try {
       await uploadImage(rec.path, rec.blob);
       await markImageUploaded(rec.path);
     } catch (err) {
       if ([401, 403].includes(err.status) || isNetworkError(err)) throw err;
-      if (!(err.status >= 400 && err.status < 500)) { console.warn('upload', rec.path, err); continue; }
-      const tries = (rec.tries || 0) + 1;
-      await putImageRec({ ...rec, tries, pending: tries < 3, failed: tries >= 3 });
+      console.warn('upload', rec.path, err);
+      if ([408, 409, 429].includes(err.status)) {
+        await putImageRec({ ...rec, nextTry: Date.now() + uploadWait(1) });
+      } else if (err.status >= 400 && err.status < 500) {
+        const tries = (rec.tries || 0) + 1;
+        await putImageRec({ ...rec, tries, pending: tries < UPLOAD_HARD_TRIES, failed: tries >= UPLOAD_HARD_TRIES });
+      } else {
+        const softTries = (rec.softTries || 0) + 1;
+        const failed = softTries >= UPLOAD_SOFT_TRIES;
+        await putImageRec({ ...rec, softTries, nextTry: Date.now() + uploadWait(softTries), pending: !failed, failed });
+      }
     }
   }
 }
@@ -136,7 +151,7 @@ async function runSync() {
       if (attempt >= 3) throw new Error('Başqa cihazla toqquşma, sonra yenidən cəhd ediləcək');
     }
     await uploadPendingFiles(p => p.startsWith('books/'));
-    localStorage.setItem(SYNC_KEY + '.last', Date.now());
+    lsSet(SYNC_KEY + '.last', Date.now());
     setSyncStatus('ok');
   } catch (err) {
     setSyncStatus('error', isNetworkError(err) ? 'İnternet bağlantısı yoxdur' : err.message);
@@ -206,6 +221,8 @@ syncForm.addEventListener('submit', async e => {
   const token = syncForm.token.value.trim();
   const msg = $('#sync-msg');
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { msg.textContent = 'Repo “istifadəçi/ad” formatında olmalıdır.'; return; }
+  const bad = tokenProblem(token);
+  if (bad) { msg.classList.remove('ok'); msg.textContent = bad; return; }
   msg.classList.remove('ok');
   msg.textContent = 'Yoxlanılır…';
   try {
@@ -215,7 +232,7 @@ syncForm.addEventListener('submit', async e => {
     if (!info.private) throw new Error('Bu repo public-dir: qeydləriniz hamıya görünər. Private repo seçin.');
     if (info.permissions && !info.permissions.push) throw new Error('Tokenin bu repoya yazmaq icazəsi yoxdur (Contents: Read and write).');
     syncCfg = { repo, token };
-    localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+    lsSet(SYNC_KEY, JSON.stringify(syncCfg));
     $('#btn-sync-off').hidden = false;
     $('#btn-sync-save').textContent = 'Yadda saxla';
     await runSync();

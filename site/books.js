@@ -40,7 +40,7 @@ const bookPos = () => JSON.parse(localStorage.getItem(BOOKPOS_KEY) || '{}');
 function saveBookPos(id, page) {
   const pos = bookPos();
   pos[id] = page;
-  localStorage.setItem(BOOKPOS_KEY, JSON.stringify(pos));
+  lsSet(BOOKPOS_KEY, JSON.stringify(pos));
 }
 
 async function getBookBlob(book, onStatus) {
