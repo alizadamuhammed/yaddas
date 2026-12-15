@@ -2,6 +2,9 @@
 // Core: records, rendering, editor, tags, sources, random fact, backup.
 // Loaded first; images.js, sync.js, ocr.js, review.js add to it; main.js starts the app.
 
+// Record kinds: fact, quote (material), question (NHN or Xəmsə), draft, book, session (a review in the archive).
+const TYPES = ['fact', 'quote', 'question', 'draft', 'book', 'session'];
+
 // ---------- Local storage ----------
 const STORE_KEY = 'yaddas.v1';
 
@@ -45,7 +48,9 @@ navigator.storage?.persist?.();
 // All records, including deleted ones (kept as tombstones so a deletion
 // on one device also reaches the others).
 let items = loadLocal();
-const live = () => items.filter(i => !i.deleted);
+// Records the app shows and edits. Kinds it does not know (made by a newer version or
+// by yaddas-online) stay in `items`, are saved and synced as they are, but never shown.
+const live = () => items.filter(i => !i.deleted && TYPES.includes(i.type));
 const byId = id => items.find(i => i.id === id);
 
 // Any local change: save, redraw, and schedule a sync.
@@ -60,14 +65,12 @@ function touch(it, patch) {
   Object.assign(it, patch, { updated: Date.now() });
 }
 
-// Record kinds: fact, quote (material), question (NHN or Xəmsə), draft, book, session (a review in the archive).
-const TYPES = ['fact', 'quote', 'question', 'draft', 'book', 'session'];
-
-// Merge two lists by id; the newer `updated` wins.
+// Merge two lists by id; the newer `updated` wins. Records of unknown kinds are kept
+// (not dropped), so an older version never deletes them from data.json.
 function mergeItems(local, remote) {
   const map = new Map(local.map(i => [i.id, i]));
   for (const it of remote) {
-    if (!it?.id || !TYPES.includes(it.type)) continue;
+    if (!it?.id) continue;
     const cur = map.get(it.id);
     if (!cur || (it.updated || 0) > (cur.updated || 0)) map.set(it.id, it);
   }
@@ -941,7 +944,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- Backup file ----------
 $('#btn-export').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ version: 1, exported: new Date().toISOString(), items: live() }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ version: 1, exported: new Date().toISOString(), items: items.filter(i => !i.deleted) }, null, 2)], { type: 'application/json' });
   const a = el('a', { href: URL.createObjectURL(blob), download: `yaddas-${new Date().toISOString().slice(0, 10)}.json` });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
