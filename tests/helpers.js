@@ -320,7 +320,7 @@ function fakeSupabase(opts = {}) {
   return { state, handler };
 }
 
-const user = (email, username, password = 'secret1') => ({ [email]: { id: crypto.randomUUID(), password, confirmed: true, username } });
+const user = (email, username, password = 'secret1xy') => ({ [email]: { id: crypto.randomUUID(), password, confirmed: true, username } });
 
 async function device(browser, srv, supa, { github } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
@@ -344,7 +344,7 @@ async function device(browser, srv, supa, { github } = {}) {
   return d;
 }
 
-async function signIn(page, email, password = 'secret1') {
+async function signIn(page, email, password = 'secret1xy') {
   await page.click('#btn-menu');
   await page.click('#btn-account-menu');
   await page.waitForSelector('#account-dialog[open]');
