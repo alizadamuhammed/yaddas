@@ -31,6 +31,7 @@ function openQEditor(it = null, prefill = null) {
   qForm.star.checked = !!v.star;
   fillVisField(qForm, it, 'question');
   $('#btn-q-delete').hidden = !it;
+  $('#btn-q-send').hidden = !it || !account.user;
   $('#q-copy-msg').textContent = '';
   $('#q-from').hidden = !(qFrom?.fromQuote || qFrom?.fromDraft);
   $('#q-from').textContent = qFrom?.fromQuote ? 'Materialdan yazılır: mənbə köçürüldü.' : 'Qaralamadan yazılır.';

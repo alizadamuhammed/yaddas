@@ -341,7 +341,7 @@ function render() {
   $('#count-books').textContent = all.filter(i => i.type === 'book').length || '';
   const openDrafts = all.filter(i => i.type === 'draft' && !draftDone(i)).length;
   $('#count-draft').textContent = openDrafts || '';
-  $('#menu-dot').hidden = !openDrafts;
+  $('#menu-dot').hidden = !openDrafts && !(typeof inboxPending !== 'undefined' && inboxPending);   // sends.js
 
   $('#browse').hidden = isReview || isBooks || isDrafts || isHome;
   $('#home').hidden = !isHome;

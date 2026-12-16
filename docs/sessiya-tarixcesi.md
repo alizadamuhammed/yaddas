@@ -39,6 +39,7 @@ Bu fayl bulud sessiyasında görülən işləri yeni Claude sessiyasına ötürm
   - Claude başqaları üçün parol təyin etmir və onların tokenlərini qəbul etmir.
 
 ## Gözləyən işlər
+- [ ] `supabase/007_sends.sql`-i real bazada SQL Editor-da işlət (dosta göndər, Gələnlər, Sına). Sayt kodu `sends.js`-dədir, dizayn: `docs/superpowers/specs/2026-12-16-dosta-gonder-design.md`.
 - [ ] İstifadəçinin məlumatı hesaba köçəndən sonra Supabase-də `items` sayını yoxla.
 - [x] Köhnə "GitHub sinxron" və "GitHub ilə dostlar" üsullarını sil (yuxarıda 7-ci bənd).
 - [x] GitHub Pages: köhnə ünvan `redirect/` ilə `yaddas.pages.dev`-ə yönləndirilir (köhnə service worker özünü silir).

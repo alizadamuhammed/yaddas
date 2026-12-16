@@ -773,3 +773,29 @@ dialog .toast { position: absolute; top: 70px; bottom: auto; }   /* in a sheet: 
   .card.flip, .card.enter, .card.pick-card.enter-back, .item.flash, dialog[open]:not(#lightbox) { animation: none; }
   .card, dialog:not(#lightbox), .progress div, .nav-btn .ni { transition: none; }
 }
+
+/* Dosta göndər, Gələnlər (sends.js) */
+#send-dialog { width: min(460px, 100%); }
+#send-form { display: grid; gap: 12px; }
+.send-what { margin: 0; overflow-wrap: anywhere; }
+.send-friends { display: grid; gap: 2px; max-height: 40vh; overflow: auto; }
+.send-friend { display: flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 4px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.send-friend input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.send-friend .profile-card { flex: 1; }
+#send-quiz-row { align-items: flex-start; }
+#send-quiz-row input { margin-top: 3px; }
+#inbox-dialog { display: none; width: min(760px, 100%); padding: 0; }
+#inbox-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
+#inbox-dialog .view-main { display: grid; gap: 10px; align-content: start; }
+.inbox-group { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.inbox-group:last-child { border-bottom: 0; }
+.send-message { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--r-sm) var(--r-sm) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-card.quiz { border-style: dashed; }
+.inbox-card .friend-actions { gap: 8px; align-items: center; flex-wrap: wrap; }
+.inbox-card .friend-actions .spacer { flex: 1; }
+.badge-dup { color: var(--danger); font-weight: 600; }
+.send-status { font-weight: 700; }
+.send-status.accepted { color: var(--used); }
+.send-status.declined { color: var(--danger); }
+.sent-row .pick-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.empty-note { text-align: center; padding: 24px 8px; }

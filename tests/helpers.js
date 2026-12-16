@@ -53,6 +53,7 @@ function fakeSupabase(opts = {}) {
     files: new Map(),    // 'images/<uid>/<path>' -> { body: Buffer, type }
     failUpserts: 0,      // answer the next N upserts with 500
     friendships: [],     // { requester, addressee, status, created_at, accepted_at }
+    sends: [],           // 007: { id, sender, recipient, batch, type, data, message, quiz, status, result, created_at, answered_at }
   };
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' };
   const json = (route, status, body) => route.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json', 'x-supabase-api-version': '2024-01-01' }, body: JSON.stringify(body) });
@@ -214,6 +215,52 @@ function fakeSupabase(opts = {}) {
         return route.fulfill({ status: 204, headers: cors });
       }
     }
+    // 007_sends.sql: both sides read; only to friends, in my name, a whitelisted copy;
+    // the recipient answers once; the sender deletes any, the recipient only answered ones.
+    if (p === '/rest/v1/sends') {
+      const hit = byToken(req.headers().authorization);
+      if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
+      const uid = hit[1].id, q = url.searchParams;
+      if (state.noSends) return err(route, 404, 'PGRST205', 'Could not find the table public.sends in the schema cache');
+      const mine = () => filterRows(state.sends.filter(r => r.sender === uid || r.recipient === uid), q, ['id', 'recipient', 'sender', 'status']);
+      if (req.method() === 'GET') {
+        let rows = mine().sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        if (q.get('limit')) rows = rows.slice(0, +q.get('limit'));
+        const cols = (q.get('select') || '*').split(',');
+        return json(route, 200, rows.map(r => (cols[0] === '*' ? r : Object.fromEntries(cols.map(c => [c, r[c]])))));
+      }
+      if (req.method() === 'POST') {
+        const list = [].concat(body);
+        for (const r of list) {
+          if ('sender' in r || 'status' in r || 'result' in r) return err(route, 401, '42501', 'permission denied for table sends');
+          if (!friendsWith(uid, r.recipient)) return err(route, 403, '42501', 'new row violates row-level security policy for table "sends"');
+        }
+        for (const r of list) state.sends.push({ id: r.id, sender: uid, recipient: r.recipient, batch: r.batch ?? null, type: r.type,
+          data: { ...publicData(r.data), type: r.type }, message: (r.message || '').trim() || null, quiz: !!r.quiz,
+          status: 'pending', result: null, created_at: new Date(Date.now() + state.sends.length).toISOString(), answered_at: null });
+        return route.fulfill({ status: 201, headers: cors });
+      }
+      if (req.method() === 'PATCH') {
+        if (Object.keys(body).some(k => !['status', 'result'].includes(k))) return err(route, 401, '42501', 'permission denied for table sends');
+        const rows = mine().filter(r => r.recipient === uid);
+        for (const r of rows) {
+          if ('status' in body && body.status !== r.status) {
+            if (r.status !== 'pending' || !['accepted', 'declined'].includes(body.status)) return err(route, 400, 'P0001', 'already answered');
+          }
+          if ('result' in body && body.result !== r.result && (r.result || r.status !== 'pending' || !r.quiz)) return err(route, 400, 'P0001', 'quiz already answered');
+        }
+        for (const r of rows) {
+          if ('status' in body && body.status !== r.status) Object.assign(r, { status: body.status, answered_at: new Date().toISOString() });
+          if ('result' in body) r.result = body.result;
+        }
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      if (req.method() === 'DELETE') {
+        const gone = new Set(mine().filter(r => r.sender === uid || r.status !== 'pending'));
+        state.sends = state.sends.filter(r => !gone.has(r));
+        return route.fulfill({ status: 204, headers: cors });
+      }
+    }
     if (p === '/rest/v1/rpc/username_available') {
       const hit = byToken(req.headers().authorization);
       if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
@@ -298,7 +345,10 @@ function fakeSupabase(opts = {}) {
       // 005: a picture of a record the reader may read (GET only).
       const shared = req.method() === 'GET' && bucket === 'images' && [...state.rows.values()].some(r => r.owner === folder &&
         canSee(uid, r) && publicData(r.data).images.includes(name.split('/').slice(2).join('/')));
-      const allowed = shared || (bucket === 'images' ? folder === uid : bucket === 'avatars' ? name === `avatars/${uid}/avatar.jpg` : false);
+      // 007: a picture of a send to me that is still pending.
+      const sent = req.method() === 'GET' && bucket === 'images' && state.sends.some(r => r.sender === folder && r.recipient === uid
+        && r.status === 'pending' && r.data.images.includes(name.split('/').slice(2).join('/')));
+      const allowed = shared || sent || (bucket === 'images' ? folder === uid : bucket === 'avatars' ? name === `avatars/${uid}/avatar.jpg` : false);
       if (!allowed) return err(route, 403, 'Unauthorized', 'new row violates row-level security policy');
       if (state.noBucket || (bucket === 'avatars' && state.noAvatarBucket)) return json(route, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
       if (req.method() === 'POST' && state.denyUploads) return json(route, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });

@@ -224,30 +224,35 @@ function renderFeed() {
 
 // ---------- "➕ Mənə əlavə et" ----------
 // A private copy in my notes, with its pictures (copied into my own files, so they stay
-// when the author deletes or stops sharing the record).
+// when the author deletes or stops sharing the record). Also used for records sent to me (sends.js).
+async function copyShared(owner, type, data, extra = {}) {
+  const it = sharedRecord(data);   // known fields only, of the right type
+  const paths = [];
+  for (const p of it.images) {
+    const blob = await feedImageBlob(owner, p);
+    const path = `images/${newId()}${(p.match(/\.\w+$/) || ['.jpg'])[0]}`;
+    await putImageRec({ path, blob });
+    paths.push(path);
+  }
+  const now = Date.now();
+  const who = social.people.get(owner);
+  // Mine from now on: private, my own dates and pictures. The author is kept by username only.
+  const copy = {
+    ...it, id: newId(), type, images: paths, created: now, updated: now,
+    star: false, learn: false, misses: 0, visibility: 'private',
+    copiedFrom: { username: who?.username || '', id: data?.id || '' },
+    ...extra,
+  };
+  if (type !== 'question' && !copy.source) copy.source = `@${who?.username || 'dost'}`;
+  items = mergeItems(items, [copy]);
+  changed();
+  return copy;
+}
 async function copyFromFeed(r, btn) {
   btn.disabled = true;
   btn.textContent = 'Əlavə olunur…';
   try {
-    const it = sharedRecord(r.data);   // known fields only, of the right type
-    const paths = [];
-    for (const p of it.images) {
-      const blob = await feedImageBlob(r.owner, p);
-      const path = `images/${newId()}${(p.match(/\.\w+$/) || ['.jpg'])[0]}`;
-      await putImageRec({ path, blob });
-      paths.push(path);
-    }
-    const now = Date.now();
-    const who = social.people.get(r.owner);
-    // Mine from now on: private, my own dates and pictures. The author is kept by username only.
-    const copy = {
-      ...it, id: newId(), type: r.type, images: paths, created: now, updated: now,
-      star: false, learn: false, misses: 0, visibility: 'private',
-      copiedFrom: { username: who?.username || '', id: r.id },
-    };
-    if (r.type !== 'question' && !copy.source) copy.source = `@${who?.username || 'dost'}`;
-    items = mergeItems(items, [copy]);
-    changed();
+    await copyShared(r.owner, r.type, r.data, { copiedFrom: { username: social.people.get(r.owner)?.username || '', id: r.id } });
     btn.textContent = '✓ Əlavə olundu';
   } catch (err) {
     btn.disabled = false;

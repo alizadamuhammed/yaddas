@@ -45,6 +45,7 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-11 11"/></symbol>
     <symbol id="i-scan-text" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h8M7 12h10M7 16h6"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
@@ -150,6 +151,7 @@
       <div class="fs-tools">
         <button id="btn-sources" class="chip"><svg class="ic" aria-hidden="true"><use href="#i-library"/></svg> Mənbələrə görə</button>
         <button id="btn-random" class="chip" title="Təsadüfi qeyd göstər"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg> Təsadüfi qeyd</button>
+        <button id="btn-filter-send" class="chip" hidden title="Filtrdə göstərilən qeydləri (ən çox 50) dosta göndər"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> Göstərilənləri dosta göndər</button>
         <button id="btn-tags" class="chip" title="Teqlərin adını dəyiş, birləşdir, sil"><svg class="ic" aria-hidden="true"><use href="#i-hash"/></svg> Teqləri idarə et</button>
       </div>
       <menu>
@@ -172,6 +174,7 @@
         <button type="button" class="menu-item" id="pack-label" data-file="file-pack"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg></span><span>Kart paketi aç</span></button>
         <input type="file" id="file-pack" accept="application/json,.json" hidden>
         <button class="menu-item" id="btn-feed" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span>Lent</span><span class="badge soft" id="count-feed"></span></button>
+        <button class="menu-item" id="btn-inbox" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></span><span>Gələnlər</span><span class="badge soft" id="count-inbox"></span></button>
         <button class="menu-item" id="btn-social" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span>Dostlar</span><span class="badge soft" id="count-social"></span></button>
         <button class="menu-item" id="btn-account-menu"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span id="account-menu-label">Hesab</span><span class="count" id="account-name"></span></button>
         <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ayarlar və yedək</span></button>
@@ -303,6 +306,7 @@
       <menu>
         <button type="button" id="btn-q-delete" class="danger" hidden>Sil</button>
         <button type="button" id="btn-q-copy"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg> Kopyala</button>
+        <button type="button" id="btn-q-send" hidden><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> Dosta göndər</button>
         <span id="q-copy-msg" class="muted"></span>
         <span class="spacer"></span>
         <button type="button" id="btn-q-cancel">Ləğv et</button>
@@ -389,6 +393,7 @@
           <option value="friends">Dostlar</option>
           <option value="public">Hamı</option>
         </select>
+        <button type="button" id="view-send" class="chip" hidden><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> Dosta göndər</button>
         <button type="button" class="filebtn chip" data-file="view-img"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span id="view-img-label">Şəkil əlavə et</span></button>
         <input type="file" id="view-img" accept="image/*" multiple hidden>
       </div>
@@ -540,6 +545,44 @@
     </div>
   </dialog>
 
+  <!-- Dosta göndər (supabase/007_sends.sql) -->
+  <dialog id="send-dialog">
+    <form id="send-form">
+      <h2 tabindex="-1" autofocus>Dosta göndər</h2>
+      <p id="send-what" class="muted send-what"></p>
+      <div id="send-friends" class="send-friends" role="group" aria-label="Kimə"></div>
+      <label>Qeyd
+        <textarea id="send-message" rows="2" maxlength="300" placeholder="İstəyə görə, məs. Bu Xəmsədə gəldi"></textarea>
+      </label>
+      <label class="check" id="send-quiz-row"><input type="checkbox" id="send-quiz"> <span><b>Sına kimi göndər</b><br><span class="muted">Cavab gizli gedir: dost əvvəl özü tapmağa çalışır, nəticəni sən görürsən.</span></span></label>
+      <p id="send-msg" class="msg" role="status"></p>
+      <menu>
+        <span class="spacer"></span>
+        <button type="button" id="send-cancel">Ləğv et</button>
+        <button type="submit" id="send-go" class="primary">Göndər</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <dialog id="inbox-dialog">
+    <div class="view-head pick-head">
+      <div class="pick-title"><b>Gələnlər</b></div>
+      <span class="spacer"></span>
+      <button type="button" id="inbox-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button type="button" id="inbox-close" class="icon-btn" aria-label="Bağla" title="Bağla"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="pick-tools feed-tools">
+      <div class="seg" role="group" aria-label="Bölmə">
+        <button type="button" data-itab="in">Gələnlər<span id="inbox-in-n"></span></button>
+        <button type="button" data-itab="out">Göndərdiklərim</button>
+      </div>
+    </div>
+    <div class="view-main">
+      <p id="inbox-msg" class="msg" role="status"></p>
+      <div id="inbox-list" class="feed-list"></div>
+    </div>
+  </dialog>
+
   <dialog id="sync-dialog">
     <form id="sync-form">
       <h2 tabindex="-1" autofocus>Ayarlar</h2>
@@ -635,6 +678,7 @@
   <script src="profile.js"></script>
   <script src="social.js"></script>
   <script src="feed.js"></script>
+  <script src="sends.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
