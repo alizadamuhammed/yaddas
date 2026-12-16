@@ -41,7 +41,7 @@ test('istifadəçi adını dəyişmək: canlı yoxlama, tutulmuş ad, uğurlu d�
   await D.page.click('#acc-save-profile');
   await D.page.locator('#acc-msg', { hasText: 'Profil yeniləndi.' }).waitFor();
   assert.equal(supa.state.users.get('a@example.com').profile.username, 'aysel_m');
-  assert.equal(await D.page.locator('#btn-account').textContent(), '👤 aysel_m');
+  assert.equal(await D.page.locator('#btn-account').textContent(), 'aysel_m');
   assert.equal(await D.page.locator('#acc-card .pc-user').textContent(), '@aysel_m');
   // The sign-up name in the session follows, so no "the name was taken" note.
   await D.page.waitForFunction(() => account.user.user_metadata.username === 'aysel_m');

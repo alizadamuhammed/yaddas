@@ -65,7 +65,7 @@ async function loadFeed({ reset = false } = {}) {
       const ids = await friendIds().catch(() => null);
       if (!fresh()) return false;
       msg = ids && !ids.length
-        ? 'Hələ dostun yoxdur: “🤝 Dostlar” pəncərəsində istifadəçi adı ilə tap və sorğu göndər. “Hamı” bölməsində hamıya açıq qeydlər var.'
+        ? 'Hələ dostun yoxdur: “Dostlar” pəncərəsində istifadəçi adı ilə tap və sorğu göndər. “Hamı” bölməsində hamıya açıq qeydlər var.'
         : 'Dostların hələ heç nə paylaşmayıb.';
     } else if (!feed.rows.length) msg = 'Hələ heç kim hamıya açıq qeyd paylaşmayıb.';
     feedMsg(msg);
@@ -171,7 +171,7 @@ function feedCard(r) {
   }
   const meta = [it.source || it.sources, it.author, ...it.tags.map(t => '#' + t)].filter(Boolean).join(' · ');
   if (meta) card.append(el('p', { className: 'meta' }, meta));
-  const btn = el('button', { type: 'button', className: 'small' }, '➕ Mənə əlavə et');
+  const btn = el('button', { type: 'button', className: 'small' }, icon('plus'), ' Mənə əlavə et');
   if (copiedAlready(r)) { btn.disabled = true; btn.textContent = '✓ Məndə var'; }
   btn.onclick = () => copyFromFeed(r, btn);
   card.append(el('div', { className: 'friend-actions' }, btn));
@@ -228,7 +228,7 @@ async function copyFromFeed(r, btn) {
     btn.textContent = '✓ Əlavə olundu';
   } catch (err) {
     btn.disabled = false;
-    btn.textContent = '➕ Mənə əlavə et';
+    btn.replaceChildren(icon('plus'), ' Mənə əlavə et');
     alert('Əlavə olunmadı: ' + (err.message === 'Failed to fetch' ? 'internet yoxdur' : err.message));
   }
 }

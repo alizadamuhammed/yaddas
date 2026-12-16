@@ -64,7 +64,7 @@ test('paylaşma: dost "Dostlar"ı və "Hamı"nı görür, kənar yalnız "Hamı"
   const rows = [...supa.state.rows.values()].filter(r => r.owner === ua);
   const visOfText = t => rows.find(r => r.data.text === t)?.visibility;
   assert.deepEqual([visOfText('Gizli fakt'), visOfText('Dostlara fakt'), visOfText('Hamıya fakt')], ['private', 'friends', 'public']);
-  assert.match(await A.page.evaluate(() => renderItem(live().find(i => i.text === 'Dostlara fakt')).textContent), /👥 Dostlar/, 'shared records are marked in my list');
+  assert.equal(await A.page.evaluate(() => renderItem(live().find(i => i.text === 'Dostlara fakt')).querySelector('.badge-vis')?.textContent.trim()), 'Dostlar', 'shared records are marked in my list');
 
   // B (friend): badge, feed, new marks, author card.
   const B = await device(supa);

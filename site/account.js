@@ -96,7 +96,8 @@ function nameNote() {
 function renderAccount() {
   const pill = $('#btn-account');
   pill.hidden = !account.user;
-  pill.textContent = account.user ? '👤 ' + accountName() : '';
+  pill.replaceChildren(...(account.user ? [icon('user'), el('span', { textContent: accountName() })] : []));
+  pill.ariaLabel = account.user ? 'Hesab: ' + accountName() : null;
   $('#account-name').textContent = account.user ? accountName() : '';
   if (accDialog.open && account.user && accMode !== 'newpass') setAccMode('me');
   else if (accDialog.open && !account.user && accMode === 'me') setAccMode('signin');

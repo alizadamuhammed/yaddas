@@ -61,8 +61,8 @@ function renderLibrary() {
   box.replaceChildren(
     el('div', { className: 'lib-head' },
       el('p', { className: 'muted', textContent: 'PDF kitab əlavə et, oxuyarkən mətni seçib fakt və ya material kimi saxla.' }),
-      el('label', { className: 'filebtn primary-file' }, '+ PDF əlavə et',
-        el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: onPdfPicked })),
+      el('button', { type: 'button', className: 'filebtn primary-file', onclick: e => e.currentTarget.nextElementSibling.click() }, icon('plus'), ' PDF əlavə et'),
+      el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: onPdfPicked }),
     ),
     list.length
       ? el('ul', { className: 'list' }, ...list.map(b => {
@@ -70,8 +70,8 @@ function renderLibrary() {
           const pct = b.pages ? Math.round((page / b.pages) * 100) : 0;
           const notes = live().filter(i => i.bookId === b.id).length;
           return el('li', { className: 'item book', tabIndex: 0, onclick: () => openReader(b) },
-            el('button', { type: 'button', className: 'star', textContent: '✎', title: 'Düzəliş et',
-              onclick: e => { e.stopPropagation(); openBookDialog(b); } }),
+            el('button', { type: 'button', className: 'star', title: 'Düzəliş et', ariaLabel: 'Düzəliş et',
+              onclick: e => { e.stopPropagation(); openBookDialog(b); } }, icon('pencil')),
             el('div', { className: 'book-title', textContent: b.title || 'Adsız kitab' }),
             el('div', { className: 'meta', textContent: [b.author, b.pages ? `səh. ${page} / ${b.pages}` : '', notes ? `${notes} qeyd` : ''].filter(Boolean).join(' · ') }),
             el('div', { className: 'progress' }, el('div', { style: `width:${pct}%` })),

@@ -93,13 +93,13 @@ function renderDraft(d) {
     el('span', { className: 'spacer' }),
     el('button', { type: 'button', className: 'small', textContent: d.done ? '↺ Geri' : '✓ İşləndi', title: d.done ? 'Gözləyənlərə qaytar' : 'Çevirmədən işlənmiş kimi qeyd et',
       onclick: () => { touch(d, { done: !d.done }); changed(); } }),
-    el('button', { type: 'button', className: 'small', textContent: '✎', title: 'Düzəliş et', onclick: () => { editingDraft = d.id; renderDrafts(); } }),
-    el('button', { type: 'button', className: 'small danger', textContent: '🗑', title: 'Sil', onclick: () => {
+    el('button', { type: 'button', className: 'small', title: 'Düzəliş et', ariaLabel: 'Düzəliş et', onclick: () => { editingDraft = d.id; renderDrafts(); } }, icon('pencil')),
+    el('button', { type: 'button', className: 'small danger', title: 'Sil', ariaLabel: 'Sil', onclick: () => {
       if (!confirm('Bu qaralama silinsin?')) return;
       for (const k of Object.keys(d)) if (!['id', 'type', 'created'].includes(k)) delete d[k];
       Object.assign(d, { deleted: true, text: '', updated: Date.now() });
       changed();
-    } }),
+    } }, icon('trash')),
   ));
   return li;
 }

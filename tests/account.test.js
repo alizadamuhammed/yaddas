@@ -67,7 +67,7 @@ test('qeydiyyat (email təsdiqi olmadan): daxil olur, başlıqda ad, sessiya Ind
   await page.click('#account-form [data-mode=signup]');
   await fill(page, { username: 'Aysel_M', email: 'a@example.com', password: 'secret1xy' });
   await page.locator('#btn-account').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('#btn-account').textContent(), '👤 aysel_m');
+  assert.equal(await page.locator('#btn-account').textContent(), 'aysel_m');
   const call = supa.state.calls.find(c => c.path.startsWith('/auth/v1/signup'));
   assert.equal(call.body.data.username, 'aysel_m');
   assert.equal(call.apikey, 'test-anon-key');

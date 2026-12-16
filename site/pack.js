@@ -32,11 +32,11 @@ function renderPickStats() {
   $('#pick-save').disabled = !s.keep;
   $('#pick-foot-note').textContent = s.open ? `${s.open} kart hələ seçilməyib` : 'Hamısı seçilib';
   $('#pick-only-open').classList.toggle('on', pickOnlyOpen);
-  $('#pick-send-drop').textContent = `📤 Rədd edilənləri göndər (${s.drop})`;
+  $('#pick-send-drop').replaceChildren(icon('send'), ` Rədd edilənləri göndər (${s.drop})`);
   $('#pick-send-drop').hidden = !s.drop;
   const upd = packUpdates();
   $('#pick-refresh').hidden = !upd.length;
-  $('#pick-refresh').textContent = `↻ Mövcud kartları yenilə (${upd.length})`;
+  $('#pick-refresh').replaceChildren(icon('refresh'), ` Mövcud kartları yenilə (${upd.length})`);
 }
 
 // Cards of this pack added earlier (by an older version, or by the original app) may lack the pack's
@@ -156,7 +156,7 @@ function pickCard(c) {
   if (mark === 'drop') card.append(el('span', { className: 'pick-badge drop' }, '✕ Qalmasın'));
   if (mark === 'added') card.append(el('span', { className: 'pick-badge added' }, '✓ Artıq qeydlərindədir'));
   // The warning is why a card is chosen or not: at the top, never below the fold.
-  if (c.check) card.append(el('p', { className: 'pick-check' }, '⚠ ' + c.check));
+  if (c.check) card.append(el('p', { className: 'pick-check' }, icon('alert'), ' ' + c.check));
   const pics = (c.images || []).map(p => pack.images?.[p]).filter(Boolean);
   if (pics.length) card.append(el('div', { className: 'pick-pics' }, ...pics.map(src =>
     el('img', { src, alt: '', onclick: e => { e.stopPropagation(); $('#lightbox-img').src = src; $('#lightbox').showModal(); } }))));
@@ -191,7 +191,7 @@ function renderPick() {
     out.push(el('div', { className: 'card pick-end' },
       el('h3', {}, deck.length ? 'Paketin sonu' : 'Seçilməmiş kart qalmayıb'),
       el('p', {}, `✓ Qalsın: ${s.keep} · ✕ Qalmasın: ${s.drop}` + (s.open ? ` · seçilməyib: ${s.open}` : '')),
-      el('p', { className: 'muted' }, '"Əlavə et" qalsın dediyin kartları qeydlərinə yazır. "📤 Rədd edilənləri göndər" onların siyahısını səbəbləri ilə göndərir.'),
+      el('p', { className: 'muted' }, '"Əlavə et" qalsın dediyin kartları qeydlərinə yazır. "Rədd edilənləri göndər" onların siyahısını səbəbləri ilə göndərir.'),
       s.keep ? el('button', { type: 'button', className: 'primary big', onclick: () => $('#pick-save').click() }, `Əlavə et (${s.keep})`) : null));
     if (deck.length) out.push(el('div', { className: 'answer-btns' },
       el('button', { type: 'button', className: 'big', onclick: () => pickNext(-1) }, '‹ Əvvəlki kart'),
@@ -203,10 +203,10 @@ function renderPick() {
     const added = inNotes(c.id);
     out.push(el('p', { className: 'swipe-hint' }, added ? 'Bu kart artıq qeydlərdədir' : '← sola: qalmasın · sağa: qalsın →'));
     out.push(el('div', { className: 'answer-btns pick-nav' },
-      el('button', { type: 'button', className: 'nav', disabled: pickI === 0, onclick: () => pickNext(-1), 'aria-label': 'Əvvəlki' }, '‹'),
+      el('button', { type: 'button', className: 'nav', disabled: pickI === 0, onclick: () => pickNext(-1), ariaLabel: 'Əvvəlki' }, icon('chevron-left')),
       added ? el('span', { className: 'spacer' }) : el('button', { type: 'button', className: 'big no', onclick: () => chooseDrop(c) }, '✕ Qalmasın'),
       added ? el('span', { className: 'spacer' }) : el('button', { type: 'button', className: 'big yes', onclick: () => chooseKeep(c) }, '✓ Qalsın'),
-      el('button', { type: 'button', className: 'nav', onclick: () => pickNext(1), 'aria-label': 'Sonrakı' }, '›')));
+      el('button', { type: 'button', className: 'nav', onclick: () => pickNext(1), ariaLabel: 'Sonrakı' }, icon('chevron-right'))));
   }
   $('#pick-list').replaceChildren(...out);
   renderPickStats();

@@ -33,7 +33,7 @@ function openQEditor(it = null, prefill = null) {
   $('#btn-q-delete').hidden = !it;
   $('#q-copy-msg').textContent = '';
   $('#q-from').hidden = !(qFrom?.fromQuote || qFrom?.fromDraft);
-  $('#q-from').textContent = qFrom?.fromQuote ? '✍ Materialdan yazılır: mənbə köçürüldü.' : '✍ Qaralamadan yazılır.';
+  $('#q-from').textContent = qFrom?.fromQuote ? 'Materialdan yazılır: mənbə köçürüldü.' : 'Qaralamadan yazılır.';
   renderQRelated();
   qDialog.showModal();
   qDialog.scrollTop = 0;
@@ -157,10 +157,10 @@ function renderQuestion(it, words = [], { inDialog = false } = {}) {
   li.dataset.id = it.id;
   if (it.tags?.length) { li.classList.add('tinted'); li.style = tagStyle(it.tags[0]); }
   li.append(el('button', {
-    type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
-    title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
+    type: 'button', className: 'star' + (it.star ? ' on' : ''), ariaPressed: String(!!it.star),
+    title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)', ariaLabel: 'Vacib',
     onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
-  }));
+  }, icon('star')));
   const status = it.status || 'idea';
   li.append(el('div', { className: 'q-head' },
     el('span', { className: 'q-kind ' + it.qtype, textContent: it.qtype === 'xemse' ? 'Xəmsə' : 'NHN' }),

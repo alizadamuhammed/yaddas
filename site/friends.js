@@ -127,7 +127,7 @@ async function copyFromFriend(f, it, btn) {
     btn.textContent = '✓ Əlavə olundu';
   } catch (err) {
     btn.disabled = false;
-    btn.textContent = '➕ Mənə əlavə et';
+    btn.replaceChildren(icon('plus'), ' Mənə əlavə et');
     alert('Əlavə olunmadı: ' + err.message);
   }
 }
@@ -154,7 +154,7 @@ function friendCard(f, it) {
   }
   const meta = [it.source, ...(it.tags || []).map(t => '#' + t)].filter(Boolean).join(' · ');
   if (meta) card.append(el('p', { className: 'meta' }, meta));
-  const btn = el('button', { type: 'button', className: 'small' }, '➕ Mənə əlavə et');
+  const btn = el('button', { type: 'button', className: 'small' }, icon('plus'), ' Mənə əlavə et');
   if (alreadyCopied(f, it)) { btn.disabled = true; btn.textContent = '✓ Məndə var'; }
   btn.onclick = () => copyFromFriend(f, it, btn);
   card.append(el('div', { className: 'friend-actions' }, btn));

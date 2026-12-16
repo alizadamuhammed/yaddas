@@ -47,7 +47,8 @@ const scheduleStamp = it => it.srs?.t || 0;
 
 // Stage 5: who may see a record (data.visibility; only with an online account, see feed.js
 // and supabase/005_sharing.sql). Missing means private.
-const VIS_LABEL = { private: '🔒 Yalnız mən', friends: '👥 Dostlar', public: '🌍 Hamı' };
+const VIS_LABEL = { private: 'Yalnız mən', friends: 'Dostlar', public: 'Hamı' };
+const VIS_ICON = { friends: 'users', public: 'globe' };
 const SHAREABLE = ['fact', 'quote', 'question'];
 const visOf = it => (SHAREABLE.includes(it?.type) && ['friends', 'public'].includes(it?.visibility) ? it.visibility : 'private');
 const sharingOn = () => typeof account !== 'undefined' && !!account.user && scopeUid === account.user.id;
@@ -160,6 +161,23 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// An icon from the sprite in index.html; decorative, so the button or text next to it carries the name.
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.append(use);
+  return svg;
+}
+
+// File pickers are real buttons (reachable by keyboard): data-file names the hidden input they open.
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button[data-file]');
+  if (b) document.getElementById(b.dataset.file).click();
+});
+
 // A short message at the bottom instead of alert(): it does not block, and can carry a button or two.
 // Inside an open modal dialog it goes into the dialog (the page under a modal is inert).
 function toast(text, actions = [], ms = 4000) {
@@ -219,8 +237,8 @@ function safeUrl(u) {
 function linkEl(u) {
   const href = safeUrl(u);
   if (!href) return null;
-  return el('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'ext-link', textContent: '🔗 ' + new URL(href).hostname.replace(/^www\./, ''),
-    onclick: e => e.stopPropagation() });
+  return el('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'ext-link',
+    onclick: e => e.stopPropagation() }, icon('link'), ' ' + new URL(href).hostname.replace(/^www\./, ''));
 }
 
 // ---------- State ----------
@@ -343,8 +361,8 @@ function render() {
   if (state.type === 'question' && state.view === 'sources') state.view = 'list';
   $('#btn-star').classList.toggle('on', state.star);
   $('#btn-answers').hidden = state.type !== 'fact' || state.view === 'sources';
-  $('#btn-answers').textContent = state.showAnswers ? '🙈' : '👁';
-  $('#btn-answers').title = state.showAnswers ? 'Cavabları gizlət' : 'Cavabları göstər';
+  $('#btn-answers').replaceChildren(icon(state.showAnswers ? 'eye-off' : 'eye'));
+  $('#btn-answers').title = $('#btn-answers').ariaLabel = state.showAnswers ? 'Cavabları gizlət' : 'Cavabları göstər';
   $('#btn-answers').classList.toggle('on', state.showAnswers);
   $('#sort').value = state.sort;
   $('#sort').hidden = $('#btn-shuffle').hidden = state.view === 'sources';
@@ -355,11 +373,11 @@ function render() {
   const active = [...state.tags].map(t => tagChip(t, { on: true }));
   if (state.source) {
     const name = all.find(i => sourceKey(i) === state.source)?.source || state.source;
-    active.unshift(el('button', { type: 'button', className: 'tag on', textContent: '📖 ' + name, title: 'Filtri götür',
-      onclick: () => { state.source = null; render(); } }));
+    active.unshift(el('button', { type: 'button', className: 'tag on', title: 'Filtri götür',
+      onclick: () => { state.source = null; render(); } }, icon('book'), ' ' + name));
   }
-  if (state.star) active.unshift(el('button', { type: 'button', className: 'tag on', textContent: '★ ulduzlu', title: 'Filtri götür',
-    onclick: () => { state.star = false; render(); } }));
+  if (state.star) active.unshift(el('button', { type: 'button', className: 'tag on', title: 'Filtri götür',
+    onclick: () => { state.star = false; render(); } }, icon('star'), ' ulduzlu'));
   $('#active-tags').replaceChildren(...active);
 
   const counts = tagCounts(state.type);
@@ -400,7 +418,7 @@ function render() {
 // Where a pack card came from: the pack, its question group and, if the pack had it, the question itself.
 function fromPackView(fp) {
   const box = el('div', { className: 'from-pack' },
-    el('p', { className: 'muted', textContent: '📦 ' + [fp.title || fp.id, fp.groupTitle].filter(Boolean).join(' · ') }));
+    el('p', { className: 'muted' }, icon('package'), ' ' + [fp.title || fp.id, fp.groupTitle].filter(Boolean).join(' · ')));
   if (fp.question) box.append(el('details', {},
     el('summary', { textContent: 'Orijinal sual' }),
     el('p', { textContent: fp.question }),
@@ -417,10 +435,10 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   const inView = mode === 'view' || mode === 'related';
 
   if (!inView) li.append(el('button', {
-    type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
-    title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
+    type: 'button', className: 'star' + (it.star ? ' on' : ''), ariaPressed: String(!!it.star),
+    title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)', ariaLabel: 'Vacib',
     onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
-  }));
+  }, icon('star')));
   if (mode === 'related') li.append(el('span', { className: 'related-kind', textContent: TYPE_LABEL[it.type] }));
   // A fact with an answer reads like a card: the answer is the title, the fact under it.
   const hidden = !inView && it.type === 'fact' && it.answer && !answerShown(it);
@@ -442,14 +460,14 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   const badges = [];
   const book = it.bookId && byId(it.bookId);
   if (book && !book.deleted) badges.push(el('button', {
-    type: 'button', className: 'link book-link', textContent: `📖 səh. ${it.bookPage || it.page || 1}`, title: 'Kitabda bu səhifəni aç',
+    type: 'button', className: 'link book-link', title: 'Kitabda bu səhifəni aç',
     onclick: e => { e.stopPropagation(); if (inDialog) $('#random-dialog').close(); openReader(book, +(it.bookPage || it.page) || 1); },
-  }));
+  }, icon('book'), ` səh. ${it.bookPage || it.page || 1}`));
   const link = linkEl(it.link);
   if (link) badges.push(link);
   if (it.type === 'quote' && it.used) badges.push(el('span', { className: 'badge-used', textContent: '✓ sualda istifadə olunub' }));
   if (it.learn && isCard(it)) badges.push(el('span', { className: 'badge-learn', textContent: '↻ təkrarlanmalı' }));
-  if (sharingOn() && visOf(it) !== 'private') badges.push(el('span', { className: 'badge-vis', textContent: VIS_LABEL[visOf(it)] }));
+  if (sharingOn() && visOf(it) !== 'private') badges.push(el('span', { className: 'badge-vis' }, icon(VIS_ICON[visOf(it)]), ' ' + VIS_LABEL[visOf(it)]));
   for (const b of badges) metaEl.append(metaEl.childNodes.length ? ' · ' : '', b);
   if (metaEl.childNodes.length) li.append(metaEl);
 
@@ -497,7 +515,7 @@ function renderSources() {
     className: 'item source-row', tabIndex: 0,
     onclick: () => { state.source = g.key; state.view = 'list'; render(); },
   },
-    el('div', { className: 'source-name' }, '📖 ', highlighted(g.name, words)),
+    el('div', { className: 'source-name' }, icon('book'), ' ', highlighted(g.name, words)),
     el('div', { className: 'meta' }, [...g.authors].join(', ') + (g.authors.size ? ' · ' : '') + `${g.n} qeyd`),
     state.type === 'quote' ? el('button', {
       type: 'button', className: 'small add-from', textContent: '+ Bu kitabdan',
@@ -553,7 +571,7 @@ function openEditor(it = null, prefill = null) {
   fillVisField(form, it, type);
   $('#prefill-note').hidden = !(!it && pre?.auto && pre.source);
   $('#from-book').hidden = !(!it && pre?.bookId);
-  if (!it && pre?.bookId) $('#from-book').textContent = `📖 Kitabdan: ${pre.source}${type === 'quote' ? ', səh. ' + pre.page : ''}`;
+  if (!it && pre?.bookId) $('#from-book').replaceChildren(icon('book'), ` Kitabdan: ${pre.source}${type === 'quote' ? ', səh. ' + pre.page : ''}`);
   $('#btn-delete').hidden = !it;
   $('#btn-to-question').hidden = !(it && type === 'quote');
   draftImages = [...(it?.images ?? [])];
@@ -581,8 +599,8 @@ $('#btn-clear-prefill').addEventListener('click', () => {
 function renderDraftImages() {
   $('#draft-images').replaceChildren(...draftImages.map(p => el('div', { className: 'draft-img' },
     thumb(p, { onclick: () => openLightbox(p) }),
-    el('button', { type: 'button', className: 'remove', textContent: '×', title: 'Şəkli götür',
-      onclick: () => { draftImages = draftImages.filter(x => x !== p); renderDraftImages(); } }),
+    el('button', { type: 'button', className: 'remove', title: 'Şəkli götür', ariaLabel: 'Şəkli götür',
+      onclick: () => { draftImages = draftImages.filter(x => x !== p); renderDraftImages(); } }, icon('x')),
   )));
 }
 
@@ -596,7 +614,7 @@ $('#image-input').addEventListener('change', async e => {
   } catch {
     alert('Şəkil oxunmadı.');
   }
-  label.textContent = '🖼 Şəkil əlavə et';
+  label.textContent = 'Şəkil əlavə et';
   renderDraftImages();
 });
 
@@ -687,7 +705,7 @@ function checkSimilar() {
     const found = findSimilar(form.text.value, form.dataset.type, editingId);
     box.hidden = !found.length;
     box.replaceChildren(
-      el('b', { textContent: '⚠ Oxşar qeyd artıq var:' }),
+      el('b', {}, icon('alert'), ' Oxşar qeyd artıq var:'),
       ...found.map(it => {
         const t = String(it.text || '');
         return el('div', { className: 'similar-item', textContent: '«' + t.slice(0, 140) + (t.length > 140 ? '…' : '') + '»' });
@@ -753,7 +771,7 @@ function renderView() {
   if (!it || it.deleted) { viewDialog.open && viewDialog.close(); return; }
   $('#view-kind').textContent = TYPE_LABEL[it.type];
   $('#view-body').replaceChildren(renderItem(it, [], { mode: 'view' }));
-  $('#view-star').textContent = it.star ? '★ Vacibdir' : '☆ Vacib et';
+  $('#view-star').replaceChildren(icon('star'), it.star ? ' Vacibdir' : ' Vacib et');
   $('#view-star').classList.toggle('on', !!it.star);
   fillVisField($('.view-actions'), it, it.type);
   const rel = relatedTo(it, 3);
@@ -777,7 +795,7 @@ $('#view-img').addEventListener('change', async e => {
   const it = byId(viewingId);
   if (!it || !files.length) return;
   const label = $('#view-img-label');
-  label.firstChild.textContent = 'Hazırlanır… ';
+  label.textContent = 'Hazırlanır…';
   try {
     const added = [];
     for (const f of files) added.push(await addImage(f));
@@ -786,7 +804,7 @@ $('#view-img').addEventListener('change', async e => {
   } catch {
     alert('Şəkil oxunmadı.');
   }
-  label.firstChild.textContent = '🖼 Şəkil əlavə et';
+  label.textContent = 'Şəkil əlavə et';
   renderView();
 });
 
@@ -849,7 +867,7 @@ function setupTagPick(input) {
   function draw() {
     const cur = get();
     chosen.replaceChildren(...(cur.length
-      ? cur.map(t => el('button', { type: 'button', className: 'tag on', textContent: '#' + t + ' ✕', title: 'Götür', style: tagStyle(t), onclick: () => toggle(t) }))
+      ? cur.map(t => el('button', { type: 'button', className: 'tag on', title: 'Götür', style: tagStyle(t), onclick: () => toggle(t) }, '#' + t + ' ', icon('x')))
       : [el('span', { className: 'muted', textContent: tagCounts().length ? 'Teq seçilməyib' : 'Teq yaz və Enter bas' })]));
     const q = fold(search.value.trim());
     const counts = tagCounts();

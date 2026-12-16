@@ -198,7 +198,7 @@ $('#acc-avatar-input').addEventListener('change', async e => {
   } catch (err) {
     accMsg(err.code || err.status ? profileErrorText(err) : (err.message === 'Failed to fetch' ? profileErrorText(err) : err.message));
   } finally {
-    label.textContent = '🖼 Şəkil seç';
+    label.textContent = 'Şəkil seç';
   }
 });
 

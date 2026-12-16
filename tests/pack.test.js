@@ -47,7 +47,7 @@ test('paket: check qeydə keçir, qrup və orijinal sual saxlanır', async () =>
   await page.evaluate(() => openView(byId('tp-1')));
   const view = await page.locator('#view-body').innerText();
   assert.match(view, /⚠ Bağlantı sübut olunmayıb/);
-  assert.match(view, /📦 Test paketi · Sual 1 — Kliffhenqer/);
+  assert.match(view, /Test paketi · Sual 1 — Kliffhenqer/);
   await page.click('#view-body .from-pack summary');
   assert.match(await page.locator('#view-body .from-pack').innerText(), /qayadan asılı[\s\S]*Cavab: Kliffhenqer[\s\S]*Şərh: Hardi/);
   assert.deepEqual(D.errors, []);

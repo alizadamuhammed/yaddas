@@ -30,8 +30,8 @@ function streak(all) {
   return n;
 }
 
-function homeCard(title, ...children) {
-  return el('section', { className: 'h-card' }, title ? el('h3', { className: 'h-title', textContent: title }) : null, ...children);
+function homeCard(ic, title, ...children) {
+  return el('section', { className: 'h-card' }, el('h3', { className: 'h-title' }, icon(ic), title), ...children);
 }
 
 function renderHome() {
@@ -53,9 +53,9 @@ function renderHome() {
       el('p', { textContent: 'Faktları, kitablardan parçaları və sualları bir yerdə saxla. Cavabı olan fakt karta çevrilir, sonra onu təkrar edə bilərsən.' }),
       el('div', { className: 'h-welcome-btns' },
         el('button', { type: 'button', className: 'primary big', textContent: '+ İlk faktı yaz', onclick: () => openEditor(null, { type: 'fact' }) }),
-        el('button', { type: 'button', textContent: '📦 Kart paketi aç', onclick: () => $('#file-pack').click() }),
+        el('button', { type: 'button', onclick: () => $('#file-pack').click() }, icon('package'), ' Kart paketi aç'),
         typeof onlineEnabled !== 'undefined' && onlineEnabled && !signedIn
-          ? el('button', { type: 'button', textContent: '👤 Hesaba gir', onclick: () => openAccount() }) : null),
+          ? el('button', { type: 'button', onclick: () => openAccount() }, icon('user'), ' Hesaba gir') : null),
       !signedIn && !syncCfg ? el('p', { className: 'hint', textContent: 'Qeydlər hələlik yalnız bu cihazda saxlanılır.' }) : null,
     ));
   }
@@ -73,7 +73,7 @@ function renderHome() {
       el('div', {},
         el('div', { className: 'h-big', textContent: n || cards.length }),
         el('div', { className: 'h-sub', textContent: n ? `bu gün təkrarlanmalı · ${today.due.length} vaxtı çatıb · ${today.fresh.length} yeni` : cards.length ? 'kart · bu gün üçün hamısı təkrarlanıb' : 'kart yoxdur' })),
-      el('span', { className: 'h-emoji', textContent: n ? '🔁' : cards.length ? '✅' : '🗂' })),
+      el('span', { className: 'h-emoji' }, icon(n ? 'repeat' : cards.length ? 'check-circle' : 'layers'))),
     el('p', { className: 'h-note', textContent: cards.length ? lastLine : 'Fakta cavab yazanda o, təkrar kartına çevrilir.' }),
     cards.length ? el('button', {
       type: 'button', className: 'primary big', textContent: n ? `▶ Bu günün təkrarı (${n})` : `▶ Təsadüfi ${Math.min(10, cards.length)} kart`,
@@ -88,7 +88,7 @@ function renderHome() {
   // Fact of the day
   const f = factOfDay(cards);
   if (f) {
-    out.push(homeCard('💡 Günün faktı',
+    out.push(homeCard('fact', 'Günün faktı',
       el('div', { className: 'h-fact', onclick: () => { if (!dayFactOpen) { dayFactOpen = true; renderHome(); } else openView(f); } },
         dayFactOpen
           ? el('p', { className: 'h-fact-a', textContent: f.answer })
@@ -96,13 +96,13 @@ function renderHome() {
         el('p', { className: 'h-fact-q', textContent: dayFactOpen ? f.text : (f.prompt?.trim() || (rvOpts.mask === false ? f.text : maskAnswer(f.text, f.answer))) }),
         f.tags?.length ? el('div', { className: 'tags' }, ...f.tags.map(t => tagChip(t))) : null,
       ),
-      el('button', { type: 'button', className: 'small', textContent: '🎲 Başqa', onclick: () => {
+      el('button', { type: 'button', className: 'small', onclick: () => {
         const pool = cards.filter(c => c.id !== f.id);
         if (!pool.length) return;
         dayFactId = pool[Math.floor(Math.random() * pool.length)].id;
         dayFactOpen = false;
         renderHome();
-      } }),
+      } }, icon('dice'), ' Başqa'),
     ));
   }
 
@@ -116,8 +116,8 @@ function renderHome() {
     changed();
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) add(); });
-  out.push(homeCard('📝 Qaralama',
-    el('div', { className: 'h-draft-row' }, input, el('button', { type: 'button', className: 'primary', textContent: '+', title: 'Qaralamaya at', onclick: add })),
+  out.push(homeCard('draft', 'Qaralama',
+    el('div', { className: 'h-draft-row' }, input, el('button', { type: 'button', className: 'primary', title: 'Qaralamaya at', ariaLabel: 'Qaralamaya at', onclick: add }, icon('plus'))),
     drafts.length ? el('ul', { className: 'h-drafts' }, ...drafts.slice(0, 3).map(dr => el('li', { textContent: dr.text, onclick: () => go('draft') }))) : null,
     drafts.length ? el('button', { type: 'button', className: 'link', textContent: `Gözləyən qaralamalar: ${drafts.length} →`, onclick: () => go('draft') }) : null,
   ));
@@ -130,26 +130,26 @@ function renderHome() {
   const pct = answered.length ? Math.round(answered.filter(r => r[1]).length / answered.length * 100) : null;
   const st = streak(all);
   const tile = (n, label, onclick) => el('button', { type: 'button', className: 'h-tile', onclick }, el('b', { textContent: n }), el('span', { textContent: label }));
-  out.push(homeCard('📊 Bu həftə',
+  out.push(homeCard('chart', 'Bu həftə',
     el('div', { className: 'h-tiles' },
       tile(added('fact'), 'yeni fakt', () => go('fact')),
       tile(added('quote'), 'yeni material', () => go('quote')),
       tile(added('question'), 'yeni sual', () => go('question')),
       tile(weekSess.length, 'təkrar' + (pct != null ? ` · ${pct}%` : ''), () => go('review')),
     ),
-    el('p', { className: 'h-streak', textContent: st ? `🔥 ${st} gün ardıcıl işləmisən` : 'Bu gün bir fakt əlavə et və ya təkrar et, seriya başlasın.' }),
+    st ? el('p', { className: 'h-streak' }, icon('flame'), ` ${st} gün ardıcıl işləmisən`) : el('p', { className: 'h-streak', textContent: 'Bu gün bir fakt əlavə et və ya təkrar et, seriya başlasın.' }),
   ));
 
   // Quick add
   out.push(el('div', { className: 'h-quick' },
-    el('button', { type: 'button', textContent: '💡 + Fakt', onclick: () => openEditor(null, { type: 'fact' }) }),
-    el('button', { type: 'button', textContent: '📖 + Material', onclick: () => openEditor(null, { type: 'quote' }) }),
-    el('button', { type: 'button', textContent: '❓ + Sual', onclick: () => openQEditor(null, { qtype: 'nhn' }) }),
+    el('button', { type: 'button', onclick: () => openEditor(null, { type: 'fact' }) }, icon('plus'), ' Fakt'),
+    el('button', { type: 'button', onclick: () => openEditor(null, { type: 'quote' }) }, icon('plus'), ' Material'),
+    el('button', { type: 'button', onclick: () => openQEditor(null, { qtype: 'nhn' }) }, icon('plus'), ' Sual'),
   ));
 
   // Latest
   const latest = all.filter(i => ['fact', 'quote', 'question'].includes(i.type)).sort((a, b) => b.created - a.created).slice(0, 3);
-  if (latest.length) out.push(homeCard('🕘 Son əlavə olunanlar', el('ul', { className: 'list' }, ...latest.map(it => renderItem(it)))));
+  if (latest.length) out.push(homeCard('clock', 'Son əlavə olunanlar', el('ul', { className: 'list' }, ...latest.map(it => renderItem(it)))));
 
   $('#home').replaceChildren(...out.filter(Boolean));
 }
