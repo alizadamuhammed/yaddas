@@ -201,8 +201,9 @@ function filePaths() {
 
 // Upload files that are on this device but not yet in Storage. A file that keeps
 // failing (e.g. a PDF over 50 MB) is given up after 3 tries, so it never blocks the notes.
-async function cloudUploadFiles(filter, stale, uid) {
-  for (const path of filePaths().filter(p => filter(p) && !cloud.imgs[p] && (cloud.fails[p] || 0) < 3)) {
+// paths: which files (by default those of my notes; teams.js passes a team record's own).
+async function cloudUploadFiles(filter, stale, uid, paths = filePaths()) {
+  for (const path of paths.filter(p => filter(p) && !cloud.imgs[p] && (cloud.fails[p] || 0) < 3)) {
     const rec = await getImageRec(path).catch(() => null);
     if (stale()) return;
     if (!rec) continue;   // not on this device: the device that has it uploads it

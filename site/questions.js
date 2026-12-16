@@ -36,6 +36,8 @@ function openQEditor(it = null, prefill = null) {
   $('#q-from').hidden = !(qFrom?.fromQuote || qFrom?.fromDraft);
   $('#q-from').textContent = qFrom?.fromQuote ? 'Materialdan yazılır: mənbə köçürüldü.' : 'Qaralamadan yazılır.';
   renderQRelated();
+  qForm.toggleAttribute('data-team', !!teamEditor);
+  if (teamEditor) { $('#q-title').textContent = teamEditor.title; $('#q-team-msg').textContent = ''; }
   qDialog.showModal();
   qDialog.scrollTop = 0;
 }
@@ -74,6 +76,7 @@ qForm.addEventListener('submit', e => {
   const data = readQForm();
   if (data.qtype === 'nhn' && !data.text) { qForm.text.focus(); return; }
   if (data.qtype === 'xemse' && !data.theme) { qForm.theme.focus(); return; }
+  if (teamEditor) { teamEditor.save(data); return; }   // teams.js closes the dialog when it is saved
   const cur = qEditingId && byId(qEditingId);
   if (cur) touch(cur, data);
   else {
@@ -92,6 +95,7 @@ qForm.addEventListener('submit', e => {
 qForm.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) qForm.requestSubmit(); });
 qForm.querySelectorAll('input[name=qtype]').forEach(r => r.addEventListener('change', () => setQType(qForm.qtype.value)));
 $('#btn-q-cancel').addEventListener('click', () => qDialog.close());
+qDialog.addEventListener('close', () => { teamEditor = null; qForm.removeAttribute('data-team'); });
 $('#btn-q-delete').addEventListener('click', () => {
   const cur = byId(qEditingId);
   if (!cur || !confirm('Bu sual silinsin?')) return;

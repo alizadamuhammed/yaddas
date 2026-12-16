@@ -799,3 +799,63 @@ dialog .toast { position: absolute; top: 70px; bottom: auto; }   /* in a sheet: 
 .send-status.declined { color: var(--danger); }
 .sent-row .pick-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .empty-note { text-align: center; padding: 24px 8px; }
+
+/* Komandalar (teams.js) */
+/* The editors in team mode: my own fields (note, star, who sees it, status...) stay out of a team record. */
+#form[data-team] [data-personal], #q-form[data-team] [data-personal],
+#form:not([data-team]) [data-team-only], #q-form:not([data-team]) [data-team-only] { display: none; }
+#teams-dialog, #team-dialog, #team-req-dialog { display: none; width: min(760px, 100%); padding: 0; }
+#teams-dialog[open], #team-dialog[open], #team-req-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
+#team-req-dialog .view-main { display: grid; gap: 10px; align-content: start; }
+.teams-main { display: grid; gap: 18px; align-content: start; }
+.teams-main section { display: grid; gap: 8px; }
+.teams-main .set-h { margin: 0; }
+.team-list { display: grid; gap: 8px; }
+.team-row {
+  display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 64px;
+  padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); text-align: left;
+}
+.team-row:hover { border-color: var(--accent); }
+.team-row > .ic:last-child { color: var(--muted); flex: none; }
+.team-badge { flex: none; width: 40px; height: 40px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.team-row-text, .team-invite-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.team-row-text b, .team-invite-text b { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-row-text .muted, .team-invite-text .muted { font-size: var(--fs-sm); }
+.team-invite { padding: 8px 0; }
+#team-req-form { display: flex; gap: 8px; padding: 0; }
+#team-req-form input { flex: 1; min-width: 0; }
+#team-req-form button { flex: none; }
+.team-req-list { display: grid; gap: 4px; }
+.team-req { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.team-req.approved > span:nth-of-type(1) { color: var(--used); font-weight: 600; }
+.team-req.declined > span:nth-of-type(1) { color: var(--danger); }
+.team-main { display: grid; gap: 10px; align-content: start; }
+.team-search { display: flex; gap: 8px; }
+.team-tools .list-bar { flex-wrap: wrap; margin: 8px 0 0; }
+.team-tools .list-bar select.chip { max-width: 12em; }
+#team-info { margin: 6px 0 0; }
+.seg-n { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: .75; }
+.team-item { padding-right: 16px; cursor: default; }
+.team-item.fact:has(.hidden-answer) { cursor: pointer; }
+.team-item.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.team-item .pick-pics { margin-top: 8px; }
+.team-item .pick-pics img { height: 120px; }
+.team-item .pick-pics img.loading { width: 120px; background: var(--accent-soft); }
+.team-foot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px;
+  border-top: 1px solid var(--line); font-size: var(--fs-sm);
+}
+.team-foot .spacer { flex: 1; }
+.team-foot .icon-btn { padding: 4px 8px; }
+.team-author { font-weight: 600; color: var(--accent); }
+.icon-btn.danger-ic { color: var(--danger); }
+.team-play { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.play-btn.on { background: var(--used-soft); border-color: var(--used); color: var(--used); font-weight: 600; }
+.team-played { font-size: var(--fs-sm); }
+.team-members { display: grid; gap: 14px; }
+#team-invite-box { display: grid; gap: 8px; }
+#team-send-dialog { width: min(460px, 100%); }
+#team-send-form { display: grid; gap: 12px; }
+#team-send-teams .badge-dup { font-size: var(--fs-xs); }
+.team-req-card .pick-answer { overflow-wrap: anywhere; }
+.team-req-card .friend-actions { gap: 8px; }

@@ -54,6 +54,12 @@ function fakeSupabase(opts = {}) {
     failUpserts: 0,      // answer the next N upserts with 500
     friendships: [],     // { requester, addressee, status, created_at, accepted_at }
     sends: [],           // 007: { id, sender, recipient, batch, type, data, message, quiz, status, result, created_at, answered_at }
+    admins: new Set(opts.admins || []),   // 008: user ids
+    teamRequests: [],    // { id, requester, name, status, created_at, decided_at, decided_by, team_id }
+    teams: [],           // { id, name, captain, created_at }
+    teamMembers: [],     // { team_id, user_id, role, status, invited_by, created_at, joined_at }
+    teamItems: [],       // { id, team_id, author, type, data, created_at, updated_at }
+    teamPlays: [],       // { team_id, item_id, user_id, at }
   };
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' };
   const json = (route, status, body) => route.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json', 'x-supabase-api-version': '2024-01-01' }, body: JSON.stringify(body) });
@@ -261,6 +267,140 @@ function fakeSupabase(opts = {}) {
         return route.fulfill({ status: 204, headers: cors });
       }
     }
+    // 008_teams.sql: the admin decides on requests; members read their team; the captain invites,
+    // the invited user accepts; members add records (a whitelisted copy), the author edits, the author
+    // or the captain deletes; "Oynadım" in my own name only.
+    if (p === '/rest/v1/rpc/is_admin' || p.startsWith('/rest/v1/team')) {
+      const hit = byToken(req.headers().authorization);
+      if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
+      if (state.noTeams) return err(route, 404, p.includes('/rpc/') ? 'PGRST202' : 'PGRST205', 'Could not find ' + p + ' in the schema cache');
+      const uid = hit[1].id, q = url.searchParams, m = req.method();
+      if (p === '/rest/v1/rpc/is_admin') return json(route, 200, state.admins.has(uid));
+      const isMember = t => state.teamMembers.some(x => x.team_id === t && x.user_id === uid && x.status === 'active');
+      const isCaptain = t => state.teamMembers.some(x => x.team_id === t && x.user_id === uid && x.status === 'active' && x.role === 'captain');
+      const keysOnly = (b, ok) => [].concat(b).every(r => Object.keys(r).every(k => ok.includes(k)));
+      const denied = () => err(route, 403, '42501', 'new row violates row-level security policy');
+      const noGrant = () => err(route, 401, '42501', 'permission denied');
+      const page = rows => {
+        const [col, dir] = (q.get('order') || '').split('.');
+        if (col) rows = [...rows].sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (dir === 'desc' ? -1 : 1));
+        const from = +(q.get('offset') || 0);
+        return q.get('limit') ? rows.slice(from, from + +q.get('limit')) : rows.slice(from);
+      };
+      const cols = (q.get('select') || '*').split(',').map(c => c.trim());
+      const pick = r => (cols[0] === '*' ? r : Object.fromEntries(cols.map(c => [c, r[c]])));
+      const done = rows => ((req.headers().prefer || '').includes('return=representation') ? json(route, m === 'POST' ? 201 : 200, rows.map(pick)) : route.fulfill({ status: m === 'POST' ? 201 : 204, headers: cors }));
+      const gt = (rows, c) => { const v = q.get(c); return v && v.startsWith('gt.') ? rows.filter(r => r[c] > v.slice(3)) : rows; };
+      const teamData = (d, type) => {
+        const out = { ...publicData(d), type };
+        delete out.id; delete out.note;
+        if (type === 'question' && typeof d?.comment === 'string' && d.comment) out.comment = d.comment;
+        return out;
+      };
+      if (p === '/rest/v1/team_requests') {
+        const seen = () => filterRows(state.teamRequests.filter(r => r.requester === uid || state.admins.has(uid)), q, ['id', 'requester', 'status']);
+        if (m === 'GET') return json(route, 200, page(seen()).map(pick));
+        if (m === 'POST') {
+          if (!keysOnly(body, ['id', 'name'])) return noGrant();
+          const name = String(body.name || '').replace(/\s+/g, ' ').trim();
+          if (state.teamRequests.some(r => r.requester === uid && r.status === 'pending')) return json(route, 400, { code: 'P0001', hint: 'team_request_pending', message: 'a team request is already waiting' });
+          if (state.teamRequests.filter(r => r.requester === uid && Date.now() - Date.parse(r.created_at) < 864e5).length >= 3) return json(route, 400, { code: 'P0001', hint: 'team_request_daily', message: 'too many team requests today' });
+          const r = { id: body.id || crypto.randomUUID(), requester: uid, name, status: 'pending', created_at: stamp(), decided_at: null, decided_by: null, team_id: null };
+          state.teamRequests.push(r);
+          return done([r]);
+        }
+        if (m === 'PATCH') {
+          if (!keysOnly(body, ['status'])) return noGrant();
+          const rows = state.admins.has(uid) ? seen() : [];
+          for (const r of rows) if (r.status !== 'pending' || !['approved', 'declined'].includes(body.status)) return err(route, 400, 'P0001', 'already decided');
+          for (const r of rows) {
+            Object.assign(r, { status: body.status, decided_at: stamp(), decided_by: uid });
+            if (body.status === 'approved') {
+              const t = { id: crypto.randomUUID(), name: r.name, captain: r.requester, created_at: stamp() };
+              state.teams.push(t);
+              state.teamMembers.push({ team_id: t.id, user_id: r.requester, role: 'captain', status: 'active', invited_by: r.requester, created_at: t.created_at, joined_at: t.created_at });
+              r.team_id = t.id;
+            }
+          }
+          return done(rows);
+        }
+      }
+      if (p === '/rest/v1/teams' && m === 'GET') {
+        return json(route, 200, page(filterRows(state.teams.filter(t => state.teamMembers.some(x => x.team_id === t.id && x.user_id === uid)), q, ['id'])).map(pick));
+      }
+      if (p === '/rest/v1/team_members') {
+        const seen = () => filterRows(state.teamMembers.filter(x => x.user_id === uid || isMember(x.team_id)), q, ['team_id', 'user_id', 'status']);
+        if (m === 'GET') return json(route, 200, page(seen()).map(pick));
+        if (m === 'POST') {
+          if (!keysOnly(body, ['team_id', 'user_id'])) return noGrant();
+          if (!isCaptain(body.team_id)) return denied();
+          if (state.teamMembers.some(x => x.team_id === body.team_id && x.user_id === body.user_id)) return err(route, 409, '23505', 'duplicate key value violates unique constraint "team_members_pkey"');
+          if (state.teamMembers.filter(x => x.team_id === body.team_id && x.status === 'active').length >= (state.teamMax ?? 30)) return json(route, 400, { code: 'P0001', hint: 'team_full', message: 'the team is full' });
+          const r = { team_id: body.team_id, user_id: body.user_id, role: 'member', status: 'invited', invited_by: uid, created_at: stamp(), joined_at: null };
+          state.teamMembers.push(r);
+          return done([r]);
+        }
+        if (m === 'PATCH') {
+          if (!keysOnly(body, ['status'])) return noGrant();
+          const rows = seen().filter(x => x.user_id === uid);
+          for (const r of rows) if (r.status !== 'invited' || body.status !== 'active') return err(route, 403, '42501', 'only the invited user accepts, once');
+          for (const r of rows) Object.assign(r, { status: 'active', joined_at: stamp() });
+          return done(rows);
+        }
+        if (m === 'DELETE') {
+          const rows = seen().filter(x => x.user_id === uid || isCaptain(x.team_id));
+          if (rows.some(x => x.role === 'captain')) return json(route, 400, { code: 'P0001', hint: 'team_captain_stays', message: 'the captain cannot leave the team' });
+          state.teamMembers = state.teamMembers.filter(x => !rows.includes(x));
+          state.teamPlays = state.teamPlays.filter(pl => !rows.some(x => x.team_id === pl.team_id && x.user_id === pl.user_id));
+          return done(rows);
+        }
+      }
+      if (p === '/rest/v1/team_items') {
+        const seen = () => gt(filterRows(state.teamItems.filter(r => isMember(r.team_id)), q, ['id', 'team_id', 'author', 'type']), 'created_at');
+        if (m === 'GET') return json(route, 200, page(seen()).map(pick));
+        if (m === 'POST') {
+          if (!keysOnly(body, ['id', 'team_id', 'type', 'data'])) return noGrant();
+          const list = [].concat(body);
+          if (list.some(r => !isMember(r.team_id))) return denied();
+          if (list.some(r => !['fact', 'question'].includes(r.type))) return err(route, 400, '23514', 'violates check constraint "team_items_type"');
+          const rows = list.map(r => ({ id: r.id || crypto.randomUUID(), team_id: r.team_id, author: uid, type: r.type, data: teamData(r.data, r.type), created_at: stamp() }));
+          for (const r of rows) r.updated_at = r.created_at;
+          state.teamItems.push(...rows);
+          return done(rows);
+        }
+        if (m === 'PATCH') {
+          if (!keysOnly(body, ['data'])) return noGrant();
+          const rows = seen().filter(r => r.author === uid);
+          for (const r of rows) Object.assign(r, { data: teamData(body.data, r.type), updated_at: stamp() });
+          return done(rows);
+        }
+        if (m === 'DELETE') {
+          const rows = seen().filter(r => r.author === uid || isCaptain(r.team_id));
+          state.teamItems = state.teamItems.filter(r => !rows.includes(r));
+          state.teamPlays = state.teamPlays.filter(pl => !rows.some(r => r.id === pl.item_id));
+          return done(rows);
+        }
+      }
+      if (p === '/rest/v1/team_plays') {
+        const seen = () => filterRows(state.teamPlays.filter(r => isMember(r.team_id)), q, ['team_id', 'item_id', 'user_id']);
+        if (m === 'GET') return json(route, 200, page(seen()).map(pick));
+        if (m === 'POST') {
+          if (!keysOnly(body, ['team_id', 'item_id'])) return noGrant();
+          if (!isMember(body.team_id)) return denied();
+          if (!state.teamItems.some(r => r.id === body.item_id && r.team_id === body.team_id && r.type === 'question')) return err(route, 400, '22023', 'only a question of the team can be marked');
+          if (state.teamPlays.some(r => r.item_id === body.item_id && r.user_id === uid)) return err(route, 409, '23505', 'duplicate key value violates unique constraint "team_plays_pkey"');
+          const r = { team_id: body.team_id, item_id: body.item_id, user_id: uid, at: stamp() };
+          state.teamPlays.push(r);
+          return done([r]);
+        }
+        if (m === 'DELETE') {
+          const rows = seen().filter(r => r.user_id === uid);
+          state.teamPlays = state.teamPlays.filter(r => !rows.includes(r));
+          return done(rows);
+        }
+      }
+      return err(route, 405, 'PGRST', 'no mock for ' + m + ' ' + p);
+    }
     if (p === '/rest/v1/rpc/username_available') {
       const hit = byToken(req.headers().authorization);
       if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
@@ -348,7 +488,11 @@ function fakeSupabase(opts = {}) {
       // 007: a picture of a send to me that is still pending.
       const sent = req.method() === 'GET' && bucket === 'images' && state.sends.some(r => r.sender === folder && r.recipient === uid
         && r.status === 'pending' && r.data.images.includes(name.split('/').slice(2).join('/')));
-      const allowed = shared || sent || (bucket === 'images' ? folder === uid : bucket === 'avatars' ? name === `avatars/${uid}/avatar.jpg` : false);
+      // 008: a picture of a record of my team.
+      const teamPic = req.method() === 'GET' && bucket === 'images' && state.teamItems.some(r => r.author === folder
+        && state.teamMembers.some(x => x.team_id === r.team_id && x.user_id === uid && x.status === 'active')
+        && (r.data.images || []).includes(name.split('/').slice(2).join('/')));
+      const allowed = shared || sent || teamPic || (bucket === 'images' ? folder === uid : bucket === 'avatars' ? name === `avatars/${uid}/avatar.jpg` : false);
       if (!allowed) return err(route, 403, 'Unauthorized', 'new row violates row-level security policy');
       if (state.noBucket || (bucket === 'avatars' && state.noAvatarBucket)) return json(route, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
       if (req.method() === 'POST' && state.denyUploads) return json(route, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });

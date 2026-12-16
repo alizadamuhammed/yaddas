@@ -341,7 +341,8 @@ function render() {
   $('#count-books').textContent = all.filter(i => i.type === 'book').length || '';
   const openDrafts = all.filter(i => i.type === 'draft' && !draftDone(i)).length;
   $('#count-draft').textContent = openDrafts || '';
-  $('#menu-dot').hidden = !openDrafts && !(typeof inboxPending !== 'undefined' && inboxPending);   // sends.js
+  $('#menu-dot').hidden = !openDrafts && !(typeof inboxPending !== 'undefined' && inboxPending)   // sends.js
+    && !(typeof teamsAttention !== 'undefined' && teamsAttention);   // teams.js
 
   $('#browse').hidden = isReview || isBooks || isDrafts || isHome;
   $('#home').hidden = !isHome;
@@ -531,6 +532,9 @@ let editingId = null;
 let draftImages = [];
 let draftBook = null; // { bookId, bookPage } when the record comes from a book being read
 let fromDraftId = null; // the draft this record is being made from
+// teams.js: while set, the editor (and the question editor) writes into a team, not into my notes:
+// { title, mine: show "Öz faktlarıma da yaz", save(data) → promise }. Cleared when the dialog closes.
+let teamEditor = null;
 
 function openEditor(it = null, prefill = null) {
   editingId = it?.id ?? null;
@@ -562,7 +566,7 @@ function openEditor(it = null, prefill = null) {
   form.author.value = it?.author ?? pre?.author ?? '';
   form.page.value = it?.page ?? pre?.page ?? '';
   form.page.placeholder = lastPage ? `əvvəlki: ${lastPage}` : '';
-  form.tags.value = (it?.tags ?? [...state.tags]).join(', ');
+  form.tags.value = (it?.tags ?? (teamEditor ? [] : [...state.tags])).join(', ');
   refreshTagPick(form.tags);
   form.note.value = it?.note ?? '';
   form.used.checked = !!it?.used;
@@ -582,6 +586,13 @@ function openEditor(it = null, prefill = null) {
   $('#source-suggestions').replaceChildren(...[...sources.values()].map(s => el('option', { value: s })));
 
   renderRelated();
+  form.toggleAttribute('data-team', !!teamEditor);
+  if (teamEditor) {
+    $('#form-title').textContent = teamEditor.title;
+    $('#f-team-mine').checked = false;
+    $('#f-team-mine-row').hidden = !teamEditor.mine;
+    $('#form-team-msg').textContent = '';
+  }
   dialog.showModal();
   dialog.scrollTop = 0;
   if (!it) form.text.focus();
@@ -631,7 +642,7 @@ function submitEditor() {
     link: form.link.value.trim(),
     ...readVisField(form),
   };
-  if (draftBook) Object.assign(data, draftBook);
+  if (draftBook && !teamEditor) Object.assign(data, draftBook);
   if (type === 'fact') {
     data.answer = form.answer.value.trim();
     // The review question: optional; not written at all while it was never used.
@@ -643,6 +654,7 @@ function submitEditor() {
     page: form.page.value.trim(),
     used: form.used.checked,
   });
+  if (teamEditor) { teamEditor.save(data); return; }   // teams.js closes the dialog when it is saved
   // Look the record up by id: a sync may have replaced the object meanwhile.
   const cur = editingId && byId(editingId);
   if (cur) touch(cur, data);
@@ -667,6 +679,7 @@ $('#btn-to-question').addEventListener('click', () => {
 form.addEventListener('submit', e => { e.preventDefault(); submitEditor(); });
 form.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submitEditor(); });
 $('#btn-cancel').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => { teamEditor = null; form.removeAttribute('data-team'); });
 $('#btn-delete').addEventListener('click', () => {
   const cur = byId(editingId);
   if (!cur || !confirm('Bu qeyd silinsin?')) return;
