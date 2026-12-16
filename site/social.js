@@ -1,8 +1,6 @@
 'use strict';
 // Friends with an online account (stage 4, supabase/004_friends.sql): search by username,
 // requests (sent, received), accept / decline, the friends list, ending a friendship.
-// The old way (a friend's GitHub repo and read-only token, friends.js) stays: as it is
-// when signed out, and as a secondary "Köhnə üsul" entry when signed in.
 
 const socialDialog = $('#social-dialog');
 // rows: friendships the server shows me; people: id -> profile row
@@ -158,20 +156,6 @@ async function openSocial() {
 $('#btn-social').addEventListener('click', openSocial);
 $('#social-close').addEventListener('click', () => socialDialog.close());
 $('#social-refresh').addEventListener('click', openSocial);
-$('#social-old').addEventListener('click', () => { socialDialog.close(); openFriends(); });
-
-// Signed in: "Dostlar" comes first, the token way moves down as "Köhnə üsul".
-// Signed out: everything as before.
-function placeFriendsMenu() {
-  const on = !!account.user;
-  const old = $('#btn-friends');
-  $('#btn-social').hidden = !on;
-  old.classList.toggle('secondary', on);
-  $('#btn-friends-label').textContent = 'GitHub ilə dostlar (köhnə üsul)';
-  const list = old.parentElement;
-  if (on) list.append(old);
-  else list.insertBefore(old, $('#btn-social').nextSibling);
-}
 
 accountListeners.push(({ user }) => {
   const uid = user?.id || null;
@@ -181,7 +165,7 @@ accountListeners.push(({ user }) => {
     $('#social-q').value = '';
     if (socialDialog.open) socialDialog.close();
   }
-  placeFriendsMenu();
+  $('#btn-social').hidden = !uid;   // friends need an account
   updateSocialBadge();
   if (uid) loadSocial().catch(() => {});   // for the badge on the menu
 });

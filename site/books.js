@@ -43,14 +43,11 @@ function saveBookPos(id, page) {
   lsSet(bookPosKey(), JSON.stringify(pos));
 }
 
-async function getBookBlob(book, onStatus) {
-  const rec = await getImageRec(book.file).catch(() => null);
+async function getBookBlob(book) {
+  // Not on this device yet (added on another one): fetch it from the account's Storage.
+  const rec = await getImageRec(book.file).catch(() => null) || await cloudDownloadImage(book.file).catch(() => null);
   if (rec) return rec.blob;
-  if (!syncCfg) throw new Error('nofile');
-  onStatus?.('Kitab GitHub-dan yüklənir…');
-  const blob = await downloadImage(book.file);
-  await putImageRec({ path: book.file, blob, pending: false, sent: [repoKey(blob.repo)] });
-  return blob;
+  throw new Error('nofile');
 }
 
 // ---------- Library ----------
@@ -151,7 +148,6 @@ $('#btn-book-delete').addEventListener('click', async () => {
   for (const k of Object.keys(b)) if (!['id', 'type', 'created'].includes(k)) delete b[k];
   Object.assign(b, { deleted: true, text: '', updated: Date.now() });
   deleteImageRec(file).catch(() => {});
-  deleteRemoteFile(file);
   bookDialog.close();
   changed();
 });
@@ -176,7 +172,7 @@ async function openReader(book, page) {
   document.body.classList.add('reading');
   history.pushState({ reader: true }, '');
   try {
-    const blob = await getBookBlob(book, setReaderMsg);
+    const blob = await getBookBlob(book);
     const pdf = await openPdf(blob);
     if (rd?.book !== book) { closePdf(pdf); return; }
     rd.pdf = pdf;
@@ -340,8 +336,8 @@ $('#rd-attach-input').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file || !rd) return;
-  await putImageRec({ path: rd.book.file, blob: file, pending: true, sent: [] });
-  scheduleSync();
+  await putImageRec({ path: rd.book.file, blob: file });
+  scheduleCloud();
   openReader(rd.book);
 });
 

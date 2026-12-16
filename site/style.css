@@ -651,30 +651,16 @@ body.reading { overflow: hidden; }
 .pick-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); flex: none; background: var(--card); }
 .pick-foot .spacer { flex: 1; }
 
-/* ---------- Friends' notes ---------- */
-#friends-dialog { display: none; width: min(760px, 100%); padding: 0; }
-#friends-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
-#friends-dialog .pick-tools select { width: auto; flex: none; padding: 4px 8px; }
-#friends-main { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-#friends-q { width: 100%; }
-#friends-msg:empty { display: none; }
+/* ---------- Shared records (feed) ---------- */
 .friend-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; display: grid; gap: 6px; }
 .friend-card.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .friend-meta { display: flex; gap: 8px; align-items: center; font-size: var(--fs-xs); }
-.friend-who { font-weight: 700; color: var(--accent); }
 .friend-new { background: var(--accent); color: var(--on-accent); border-radius: var(--r-pill); padding: 1px 8px; font-weight: 700; }
 .friend-card .meta { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
 .friend-card .note { margin: 0; font-size: var(--fs-sm); color: var(--muted); font-style: italic; white-space: pre-wrap; }
 .friend-card .pick-pics img { height: 120px; }
 .friend-card .pick-pics img.loading { width: 120px; background: var(--accent-soft); }
 .friend-actions { display: flex; justify-content: flex-end; }
-.friends-empty { text-align: center; padding: 20px 6px; }
-.friends-help { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.friends-help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
-#friend-form { display: grid; gap: 8px; margin-top: 10px; }
-.friend-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.friends-howto { font-size: var(--fs-sm); }
-.friends-howto ol { padding-left: 18px; margin: 4px 0; }
 
 /* ---------- Online account ---------- */
 .acc-pill { font-size: var(--fs-xs); padding: 4px 12px; gap: 6px; border-radius: var(--r-pill); color: var(--accent); background: var(--accent-soft); border-color: transparent; max-width: 10em; min-height: var(--tap); overflow: hidden; }
@@ -721,7 +707,6 @@ button.profile-card { width: 100%; background: var(--card); }
 .social-row .profile-card { flex: 1; min-width: 0; }
 .social-row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .social-row .acts button { font-size: var(--fs-sm); padding: 6px 10px; }
-.social-old { margin-top: 12px; }
 .menu-item.secondary { opacity: .75; font-size: var(--fs-sm); }
 
 /* Sharing and the feed (stage 5) */

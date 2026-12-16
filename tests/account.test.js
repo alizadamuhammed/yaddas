@@ -300,6 +300,43 @@ test('emaildəki linkin vaxtı bitib: izah göstərilir, ünvan təmizlənir', a
   await ctx.close();
 });
 
+test('hesabsız: status düyməsi "Bu cihazda", toxunanda hesaba giriş açılır', async () => {
+  const { ctx, page, errors } = await open();
+  assert.equal(await page.textContent('#btn-sync'), 'Bu cihazda');
+  await page.click('#btn-sync');
+  await page.waitForSelector('#account-dialog[open]');
+  assert.equal(await page.locator('#account-form [name=email]').isVisible(), true);
+  assert.equal(await page.locator('#sync-dialog').evaluate(d => d.open), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('köhnə GitHub ayarları (repo, token, dostlar) açılışda cihazdan silinir, başqa açarlar qalır', async () => {
+  const uid = 'abc-123';
+  const { ctx, page, errors } = await open({ init: () => {
+    const uid = 'abc-123', set = (k, v) => localStorage.setItem(k, v);
+    set('yaddas-online.sync', JSON.stringify({ repo: 'someone/yaddas-data', token: 'test-token' }));
+    set('yaddas-online.sync.last', '1');
+    set('yaddas-online.friends', JSON.stringify([{ name: 'Dost', repo: 'dost/data', token: 'test-token' }]));
+    set(`yaddas-online.u.${uid}.sync`, JSON.stringify({ repo: 'someone/acc-data', token: 'test-token' }));
+    set(`yaddas-online.u.${uid}.sync.last`, '1');
+    set(`yaddas-online.u.${uid}.friends`, '[]');
+    set(`yaddas-online.u.${uid}.feed-seen.friends`, '2026-12-01T00:00:00Z');
+    set('yaddas-online.guest-offered', '5');
+  } });
+  await page.waitForSelector('body[data-ready]');
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('yaddas-online')).sort());
+  assert.deepEqual(keys.filter(k => /sync|friends$/.test(k)), [`yaddas-online.u.${uid}.feed-seen.friends`]);
+  assert.ok(keys.includes('yaddas-online.guest-offered'), keys.join(','));
+  // The list of notes moved away from the signed-out GitHub repo goes too.
+  await page.evaluate(() => kvPut('yaddas-online.moved', ['x']));
+  await page.reload();
+  await page.waitForSelector('body[data-ready]');
+  assert.equal(await page.evaluate(() => kvGet('yaddas-online.moved')), undefined);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('service worker bütün faylları (vendor/supabase.js daxil) keşə yazır', async () => {
   const { ctx, page, errors } = await open({ key: '', sw: 'allow' });
   const CACHE_NAME = require('fs').readFileSync(require('path').join(__dirname, '../site/sw.js'), 'utf8').match(/const CACHE = '([^']+)'/)[1];

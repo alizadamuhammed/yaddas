@@ -22,28 +22,20 @@ async function search(page, q) {
 }
 const rowNames = (page, box) => page.evaluate(box => [...document.querySelectorAll(box + ' .pc-user')].map(e => e.textContent), box);
 
-test('menyu: hesabsız köhnə "Dostların qeydləri" yerində qalır; hesabla "Dostlar" önə, token üsulu sona keçir', async () => {
+test('menyu: "Dostlar" yalnız hesabla görünür; GitHub ilə dostlar yoxdur', async () => {
   const supa = fakeSupabase({ users: user('a@example.com', 'aysel') });
   const D = await device(supa);
   let ids = await menuIds(D.page);
   assert.ok(!ids.includes('btn-social'));
-  assert.ok(ids.indexOf('btn-friends') < ids.indexOf('btn-account-menu'));
-  assert.equal(await D.page.textContent('#btn-friends-label'), 'GitHub ilə dostlar (köhnə üsul)');
+  assert.equal(await D.page.locator('#btn-friends, #friends-dialog, #social-old').count(), 0);
   await signIn(D.page, 'a@example.com');
   ids = await menuIds(D.page);
   assert.ok(ids.indexOf('btn-social') < ids.indexOf('btn-account-menu'), ids.join(','));
-  assert.equal(ids.at(-1), 'btn-friends', ids.join(','));
-  assert.equal(await D.page.textContent('#btn-friends-label'), 'GitHub ilə dostlar (köhnə üsul)');
-  // The old way still opens from the new window.
   await openSocial(D.page);
-  await D.page.click('#social-old');
-  await D.page.waitForSelector('#friends-dialog[open]');
-  await D.page.click('#friends-close');
+  await D.page.click('#social-close');
   await signOut(D.page);
   ids = await menuIds(D.page);
   assert.ok(!ids.includes('btn-social'));
-  assert.ok(ids.indexOf('btn-friends') < ids.indexOf('btn-account-menu'));
-  assert.equal(await D.page.textContent('#btn-friends-label'), 'GitHub ilə dostlar (köhnə üsul)');
   assert.deepEqual(D.errors, []);
   await D.ctx.close();
 });

@@ -6,6 +6,33 @@
 // Since 006_hardening.sql others' records come only through the feed_page RPC: a whitelist copy
 // of their data (no note, reviews...), friends checked on the server, paged by (shared_at, owner, id).
 
+// ---------- Someone else's record: only known fields, of the right type ----------
+// Whatever another person wrote is never trusted: a string where a list should be must not
+// break my list or my notes.
+// Personal fields (note, comment, reviews, srs, star, learn, bookPage, copiedFrom...) never come along;
+// note only when its author chose to share it (the server sends it then: 006_hardening.sql).
+const SHARED_TEXT = ['text', 'answer', 'source', 'sources', 'author', 'page', 'theme', 'accept', 'reject', 'note'];
+const SHARED_MAX = 50000;
+const sharedImagePath = p => typeof p === 'string' && /^images\/[^/.][^/]*$/.test(p);
+function sharedRecord(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const k of SHARED_TEXT) {
+    const v = src[k];
+    if (typeof v === 'string' || (k === 'page' && typeof v === 'number')) { const t = String(v).slice(0, SHARED_MAX); if (t) out[k] = t; }
+  }
+  if (typeof src.link === 'string' && /^https?:\/\//i.test(src.link)) out.link = src.link.slice(0, 2000);
+  if (src.qtype === 'nhn' || src.qtype === 'xemse') out.qtype = src.qtype;
+  out.tags = Array.isArray(src.tags) ? [...new Set(src.tags.filter(t => typeof t === 'string' && t).map(t => t.slice(0, 100)))].slice(0, 100) : [];
+  out.images = Array.isArray(src.images) ? src.images.filter(sharedImagePath).slice(0, 50) : [];
+  if (Array.isArray(src.rows)) {
+    const str = v => (typeof v === 'string' ? v.slice(0, SHARED_MAX) : '');
+    out.rows = src.rows.filter(r => r && typeof r === 'object' && !Array.isArray(r)).slice(0, 50)
+      .map(r => ({ p: typeof r.p === 'number' || typeof r.p === 'string' ? r.p : '', q: str(r.q), a: str(r.a) }));
+  }
+  return out;
+}
+
 const FEED_PAGE = 30;
 const FEED_TYPES = ['fact', 'quote', 'question'];
 const feedDialog = $('#feed-dialog');
@@ -199,9 +226,6 @@ function renderFeed() {
 // A private copy in my notes, with its pictures (copied into my own files, so they stay
 // when the author deletes or stops sharing the record).
 async function copyFromFeed(r, btn) {
-  // A friends-only record goes into my notes, and from there to my GitHub repo if sync is on.
-  if (r.visibility === 'friends' && typeof syncCfg !== 'undefined' && syncCfg
-    && !confirm('Bu qeyd yalnız dostlar üçün paylaşılıb. Səndə GitHub sinxronu açıqdır: surət (şəkilləri ilə) GitHub repona da yazılacaq. Repo açıqdırsa, onu hamı görə bilər. Əlavə edilsin?')) return;
   btn.disabled = true;
   btn.textContent = 'Əlavə olunur…';
   try {
@@ -210,13 +234,12 @@ async function copyFromFeed(r, btn) {
     for (const p of it.images) {
       const blob = await feedImageBlob(r.owner, p);
       const path = `images/${newId()}${(p.match(/\.\w+$/) || ['.jpg'])[0]}`;
-      await putImageRec({ path, blob, pending: true, sent: [] });
+      await putImageRec({ path, blob });
       paths.push(path);
     }
     const now = Date.now();
     const who = social.people.get(r.owner);
-    // Mine from now on: private, my own dates and pictures. The author is kept by username only
-    // (the copy may go to my GitHub repo; their account id does not).
+    // Mine from now on: private, my own dates and pictures. The author is kept by username only.
     const copy = {
       ...it, id: newId(), type: r.type, images: paths, created: now, updated: now,
       star: false, learn: false, misses: 0, visibility: 'private',

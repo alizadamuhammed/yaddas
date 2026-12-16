@@ -47,7 +47,7 @@ test('başlıq və menyu: uzun ad və uzun menyu bəndi üfüqi daşmır, ☰ ek
   const menu = await page.evaluate(() => document.querySelector('#btn-menu').getBoundingClientRect().right);
   assert.ok(menu <= 360, 'menu button at ' + menu);
   await page.click('#btn-menu');
-  await page.evaluate(() => { document.querySelector('#btn-friends-label').textContent = 'Köhnə üsul (GitHub token): dostların qeydləri'; });
+  await page.evaluate(() => { document.querySelector('#account-name').textContent = 'aysel_memmedova_1990_uzun_ad_soyad'; });
   const sw = await page.evaluate(() => { const b = document.querySelector('#menu-sheet .sheet-body'); return [b.scrollWidth, b.clientWidth]; });
   assert.ok(sw[0] <= sw[1], 'menu scrolls sideways: ' + sw);
 });

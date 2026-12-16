@@ -1,11 +1,11 @@
 'use strict';
 // 006_hardening.sql on the client: others' records come as a whitelist (no note, reviews, bookPage...),
 // a broken record never empties the feed or my notes, a copy takes known fields only and is private,
-// a late answer of an older feed request does not overwrite a newer one, the friends' (GitHub) list too.
+// a late answer of an older feed request does not overwrite a newer one.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { startServer, fakeSupabase, user, device: mkDevice, signIn, uidOf, fakeGithub } = require('./helpers');
+const { startServer, fakeSupabase, user, device: mkDevice, signIn, uidOf } = require('./helpers');
 
 let browser, srv;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -119,39 +119,6 @@ test('lent: bölmə tez dəyişəndə köhnə cavab yenisini əvəz etmir; "Yeni
   await B.page.click('#feed-refresh');
   await B.page.waitForFunction(() => /006_hardening/.test($('#feed-msg').textContent));
   assert.deepEqual(B.errors, []);
-});
-
-test('köhnə dostlar (GitHub): səhv qeyd siyahını sındırmır, qeyd sahəsi göstərilmir, kopya private və ağ siyahı', async () => {
-  const supa = fakeSupabase({ users: {} });
-  const gh = fakeGithub();
-  gh.data = JSON.stringify({ items: [
-    { id: 'g1', type: 'fact', text: 'Dostun faktı', note: 'dostun gizli qeydi', tags: ['a'], created: 5, visibility: 'public', reviews: [1], srs: {}, updated: 9e15 },
-    { id: 'g2', type: 'fact', text: 'Səhv teq', tags: 'x', images: { a: 1 }, created: 4 },
-    { id: 'g3', type: 'fact', text: { x: 1 }, created: 'dünən' },
-    null, 'x', { id: 5, type: 'fact' },
-  ] });
-  const D = await device(supa, { github: gh });
-  const n = await D.page.evaluate(async () => {
-    const f = { name: 'Dost', repo: 'dost/yaddas-data', token: 't', seen: 0 };
-    friends.push(f);
-    friendData.set(f.repo, { items: await loadFriend(f), at: Date.now() });
-    renderFriends();
-    return document.querySelectorAll('#friends-list .friend-card').length;
-  });
-  assert.equal(n, 3);
-  const t = await D.page.textContent('#friends-list');
-  assert.match(t, /Dostun faktı/);
-  assert.match(t, /Səhv teq/);
-  assert.doesNotMatch(t, /gizli qeydi/);
-  await D.page.evaluate(() => friendsDialog.showModal());
-  const card = D.page.locator('#friends-list .friend-card', { hasText: 'Dostun faktı' });
-  await card.locator('button', { hasText: 'Mənə əlavə et' }).click();
-  await card.locator('button', { hasText: '✓ Əlavə olundu' }).waitFor();
-  const copy = await D.page.evaluate(() => live().find(i => i.text === 'Dostun faktı'));
-  assert.equal(copy.visibility, 'private');
-  assert.ok(copy.updated < Date.now() + 1000, 'updated is mine, not 9e15');
-  for (const k of ['note', 'reviews', 'srs']) assert.equal(k in copy, false, k + ' copied');
-  assert.deepEqual(D.errors, []);
 });
 
 test('xəta mətnləri: imtinadan sonra 30 gün, köhnə ad 30 gün, ad dəyişmə limiti', async () => {

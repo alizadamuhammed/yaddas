@@ -206,13 +206,7 @@ async function readItems(key, disk) {
   return list;
 }
 
-// Signed-out notes moved to an account while the signed-out side keeps its GitHub repo.
-// That side neither shows them again nor deletes them from the repo (see runSync):
-// moving must never write a deletion to GitHub (the original app may share the repo).
-const MOVED_KEY = 'yaddas-online.moved';
-let movedOut = new Set();
-
-// Other modules add what belongs to an account (sync state, friends, …): fn(uid), may be async.
+// Other modules add what belongs to an account (sync state, …): fn(uid), may be async.
 const scopeLoaders = [];
 // Records written while the notes were loading (start-up, account switch) belong to the
 // account now shown: they are merged in, never dropped. Returns true if there were any.
@@ -222,7 +216,6 @@ async function loadScope(uid) {
   const key = scopePrefix(uid) + 'v1';
   const disk = itemsOf(await kvGet(key));
   const stored = await readItems(key, disk);
-  movedOut = new Set(uid ? [] : ((await kvGet(MOVED_KEY).catch(() => null)) || []));
   const during = items;   // the list shown while loading: only what was written meanwhile
   items = mergeItems(stored, during);
   savedStamps.set(key, stampsOf({ items: disk }));

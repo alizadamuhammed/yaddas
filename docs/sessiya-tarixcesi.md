@@ -24,21 +24,24 @@ Bu fayl bulud sessiyasında görülən işləri yeni Claude sessiyasına ötürm
 6. **Kompüterə köçürmə.**
    - `CLAUDE.md` yazıldı.
    - Şəxsi kart faylları istifadəçiyə ayrıca fayl kimi göndərildi; repoda yoxdur.
+7. **GitHub yolu saytdan silindi** (sahibin qərarı: hamı qeydlərini hesablara köçürüb).
+   - "GitHub sinxronu" (`site/sync.js`-in şəbəkə hissəsi, repo/token forması) və "GitHub ilə dostlar" (`site/friends.js`) silindi.
+   - Status düyməsi (`#btn-sync`) yalnız hesabın sinxronunu və cihazın yaddaş xətasını göstərir. Hesabsız "Bu cihazda" yazır və toxunanda hesaba giriş açılır.
+   - Hesabsız qeydlərin hesaba köçürülməsi qalır (GitHub hissəsi olmadan).
+   - Açılışda köhnə GitHub ayarları cihazdan silinir: `yaddas-online[.u.<uid>].sync`, `.sync.last`, `.friends` (localStorage) və `yaddas-online.moved` (IndexedDB).
+   - SW `yaddas-online-v22`.
 
 ## Hazırkı vəziyyət
 - Supabase-də 1 istifadəçi var (sahib), e-poçtu təsdiqlənib.
-- `items` = 0: istifadəçinin faktları **hələ hesaba köçməyib**. Köçürmə addımları:
-  1. Saytda hesabdan çıx.
-  2. Öz GitHub tokeni ilə sinxron et (`yaddas-data` reposu).
-  3. Hesaba daxil ol.
-  4. "Hesaba köçürülsün?" sualına "Bəli" de.
-- Dostlar hesablarını **özləri** açmalıdır (yaddas.pages.dev → qeydiyyat). Sonra hər biri öz GitHub məlumatını sinxron edib "hesaba köçür" deməlidir.
+- Sahibin dediyinə görə hamı qeydlərini Supabase hesablarına köçürüb. Saytda GitHub sinxronu artıq yoxdur, ona görə köhnə köçürmə yolu (GitHub → hesabsız rejim → hesab) işləmir.
+  - `yaddas-data` reposu yalnız köhnə arxiv kimi qalır.
+- Dostlar hesablarını **özləri** açır (yaddas.pages.dev → qeydiyyat).
   - Claude başqaları üçün parol təyin etmir və onların tokenlərini qəbul etmir.
 
 ## Gözləyən işlər
 - [ ] İstifadəçinin məlumatı hesaba köçəndən sonra Supabase-də `items` sayını yoxla.
-- [ ] Hesablar işləyəndən sonra köhnə "GitHub sinxron" və "GitHub ilə dostlar" üsullarını sil.
-- [ ] GitHub Pages-i söndür və ya oradan `yaddas.pages.dev`-ə yönləndirmə qoy.
+- [x] Köhnə "GitHub sinxron" və "GitHub ilə dostlar" üsullarını sil (yuxarıda 7-ci bənd).
+- [x] GitHub Pages: köhnə ünvan `redirect/` ilə `yaddas.pages.dev`-ə yönləndirilir (köhnə service worker özünü silir).
 - [ ] İstəyə bağlı:
   - öz SMTP (məs. Resend), Supabase-in pulsuz poçt limiti azdır;
   - gecəlik DB ehtiyat nüsxəsi.
@@ -52,4 +55,3 @@ Bu fayl bulud sessiyasında görülən işləri yeni Claude sessiyasına ötürm
 - `service_role` / `sb_secret_` açarı və DB parolu heç yerə yazılmır.
 - `supabase/test/*` fayllarını real bazada işlətmə.
 - Şəxsi faktlar və kartlar açıq repoya düşmür.
-- Dostun "oxu+yaz" tokeni istifadəçinin öz tətbiqinə qoyulmur. Dostlar yalnız "oxu" tokeni verir.

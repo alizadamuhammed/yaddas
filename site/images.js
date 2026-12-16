@@ -1,6 +1,6 @@
 'use strict';
 // Pictures: kept on this device in IndexedDB (too big for localStorage),
-// uploaded to the private repo by sync.js, downloaded from there when missing.
+// uploaded to the account's Storage by cloud.js, downloaded from there when missing.
 
 const IMG_DB = 'yaddas-online-images';
 let imgDbPromise = null;
@@ -28,32 +28,6 @@ async function idb(mode, fn) {
 const getImageRec = path => idb('readonly', s => s.get(path));
 const putImageRec = rec => idb('readwrite', s => s.put(rec));
 const deleteImageRec = path => idb('readwrite', s => s.delete(path));
-// Which GitHub repos a file is in: `sent` (lower-case 'owner/name'). Records from before
-// this field have only `pending` (true: not uploaded anywhere yet). A file goes to a repo
-// only if that repo's notes point at it (uploadPendingFiles in sync.js), never by "who is
-// connected now"; `fails` counts failed uploads per repo (given up after 3).
-const repoKey = repo => String(repo || '').toLowerCase();
-const needsUpload = (r, repo) => !r.failed?.[repo] && (Array.isArray(r.sent) ? !r.sent.includes(repo) : !!r.pending);
-const pendingImages = async repo => (await idb('readonly', s => s.getAll()))
-  .filter(r => (repo ? needsUpload(r, repo) : (Array.isArray(r.sent) ? false : r.pending)));
-async function markImageUploaded(path, repo) {
-  const rec = await getImageRec(path);
-  if (!rec) return;
-  const sent = Array.isArray(rec.sent) ? rec.sent : [];
-  if (!sent.includes(repo)) sent.push(repo);
-  await putImageRec({ ...rec, sent, pending: false });
-}
-async function markImageFailed(path, repo) {
-  const rec = await getImageRec(path);
-  if (!rec) return;
-  const fails = { ...(rec.fails || {}) };
-  fails[repo] = (fails[repo] || 0) + 1;
-  const failed = { ...(rec.failed || {}) };
-  if (fails[repo] >= 3) failed[repo] = true;
-  // A record from before `sent` keeps `pending` until it reached some repo.
-  await putImageRec({ ...rec, fails, failed, sent: Array.isArray(rec.sent) ? rec.sent : [] });
-}
-
 // Shrink phone photos (often 4–10 MB) to at most 1600 px JPEG, usually 150–400 KB.
 async function compressImage(file, max = 1600) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -70,8 +44,7 @@ async function compressImage(file, max = 1600) {
 async function addImage(file) {
   const blob = await compressImage(file);
   const path = `images/${newId()}.jpg`;
-  await putImageRec({ path, blob, pending: true, sent: [] });
-  scheduleSync();
+  await putImageRec({ path, blob });
   return path;
 }
 
@@ -82,11 +55,6 @@ function imageUrl(path) {
     const p = (async () => {
       let rec = await getImageRec(path).catch(() => null);
       if (!rec && typeof cloudDownloadImage === 'function') rec = await cloudDownloadImage(path).catch(() => null);
-      if (!rec && syncCfg) {
-        const blob = await downloadImage(path);
-        rec = { path, blob, pending: false, sent: [repoKey(blob.repo)] };
-        await putImageRec(rec);
-      }
       if (!rec) throw new Error('missing');
       return URL.createObjectURL(rec.blob);
     })();

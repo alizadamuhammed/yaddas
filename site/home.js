@@ -56,7 +56,7 @@ function renderHome() {
         el('button', { type: 'button', onclick: () => $('#file-pack').click() }, icon('package'), ' Kart paketi aç'),
         typeof onlineEnabled !== 'undefined' && onlineEnabled && !signedIn
           ? el('button', { type: 'button', onclick: () => openAccount() }, icon('user'), ' Hesaba gir') : null),
-      !signedIn && !syncCfg ? el('p', { className: 'hint', textContent: 'Qeydlər hələlik yalnız bu cihazda saxlanılır.' }) : null,
+      !signedIn ? el('p', { className: 'hint', textContent: 'Qeydlər hələlik yalnız bu cihazda saxlanılır.' }) : null,
     ));
   }
 

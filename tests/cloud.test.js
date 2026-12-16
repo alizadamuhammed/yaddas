@@ -10,7 +10,7 @@ let browser, srv;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); srv?.server.close(); });
 
-const { user, device: mkDevice, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf, fakeGithub } = require('./helpers');
+const { user, device: mkDevice, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf } = require('./helpers');
 const device = (supa, opts) => mkDevice(browser, srv, supa, opts);
 
 test('iki cihaz: A-da əlavə et, B-də görünsün; silmə də keçsin', async () => {
@@ -220,57 +220,6 @@ test('şəkillər: A-da şəkilli qeyd, fayl Storage-ə <uid>/images/... kimi ge
   assert.equal(await B.page.evaluate(p => getImageRec(p).then(r => r?.blob.size > 0), path), true);
   assert.deepEqual([...A.errors, ...B.errors], []);
   await A.ctx.close(); await B.ctx.close();
-});
-
-test('GitHub sinxronu hesabla yanaşı işləyir: buluddan gələn qeyd GitHub-a da yazılır', async () => {
-  const supa = fakeSupabase({ users: user('g@example.com', 'gunay') });
-  const gh = { sha: null, data: null, handler: async route => {
-    const req = route.request(), url = new URL(req.url());
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Content-Type': 'application/json' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname.endsWith('/contents/data.json') && req.method() === 'GET') {
-      if (!gh.data) return route.fulfill({ status: 404, headers, body: '{}' });
-      return route.fulfill({ status: 200, headers, body: JSON.stringify({ sha: gh.sha, encoding: 'base64', content: Buffer.from(gh.data).toString('base64') }) });
-    }
-    if (url.pathname.endsWith('/contents/data.json') && req.method() === 'PUT') {
-      const b = JSON.parse(req.postData());
-      gh.data = Buffer.from(b.content, 'base64').toString('utf8'); gh.sha = 'sha' + Date.now();
-      return route.fulfill({ status: 200, headers, body: JSON.stringify({ content: { sha: gh.sha } }) });
-    }
-    if (/\/repos\/[^/]+\/[^/]+$/.test(url.pathname)) return route.fulfill({ status: 200, headers, body: JSON.stringify({ private: true, permissions: { push: true } }) });
-    return route.fulfill({ status: 404, headers, body: '{}' });
-  } };
-  // Another device already put a note into the account.
-  const other = await device(supa);
-  await signIn(other.page, 'g@example.com');
-  await addNote(other.page, 'Buluddan');
-  await other.page.waitForFunction(() => cloudState?.kind === 'ok' && pendingItems().length === 0);
-  await other.ctx.close();
-
-  const D = await device(supa, { github: gh });
-  await signIn(D.page, 'g@example.com');
-  await D.page.waitForFunction(() => live().some(i => i.text === 'Buluddan'));
-  // Turn GitHub sync on in this account.
-  await D.page.click('#btn-menu');
-  await D.page.click('#btn-settings');
-  await D.page.fill('#sync-form [name=repo]', 'someone/yaddas-data');
-  await D.page.fill('#sync-form [name=token]', 'github_pat_fake');
-  await D.page.click('#btn-sync-save');
-  await D.page.waitForFunction(() => ghState.kind === 'ok');
-  assert.ok(JSON.parse(gh.data).items.some(i => i.text === 'Buluddan'));
-  // A note that comes from GitHub goes to the cloud.
-  const fromGh = JSON.parse(gh.data);
-  fromGh.items.push({ id: 'gh-1', type: 'fact', text: 'GitHub-dan', answer: '', tags: [], images: [], created: Date.now(), updated: Date.now() });
-  gh.data = JSON.stringify(fromGh); gh.sha = 'sha-x';
-  await D.page.click('#sync-form #btn-sync-close');
-  await syncNow(D.page);
-  await D.page.waitForFunction(() => live().some(i => i.text === 'GitHub-dan') && cloudState?.kind === 'ok' && pendingItems().length === 0);
-  assert.deepEqual(serverTexts(supa, uidOf(supa, 'g@example.com')), ['Buluddan', 'GitHub-dan']);
-  // The GitHub settings belong to this account only.
-  await signOut(D.page);
-  assert.equal(await D.page.evaluate(() => syncCfg), null);
-  assert.deepEqual(D.errors, []);
-  await D.ctx.close();
 });
 
 test('Storage bucket-i yoxdursa: aydın xəta, qeydlər yenə sinxronlaşır, fayl "uğursuz" sayılmır, bucket yaranandan sonra yüklənir', async () => {

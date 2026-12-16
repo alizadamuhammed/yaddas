@@ -21,14 +21,13 @@ const byId = id => items.find(i => i.id === id);
 function changed() {
   saveLocal();
   render();
-  scheduleSync();
   if (typeof scheduleCloud === 'function') scheduleCloud();
 }
 
 // Change one record and stamp it.
 // A card (a record with `srs`) has two parts that change apart: its content and its review schedule.
 // `cupdated` stamps the content, `srs.t` the schedule; `updated` stays the record's version for the
-// sync (servers and GitHub keep the newer one), always the newest of the two.
+// sync (the server keeps the newer one), always the newest of the two.
 // A grade (a patch with `srs`) leaves the content stamp as it was.
 function touch(it, patch) {
   const now = patch.srs?.t ?? Date.now();

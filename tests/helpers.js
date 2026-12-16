@@ -322,7 +322,7 @@ function fakeSupabase(opts = {}) {
 
 const user = (email, username, password = 'secret1xy') => ({ [email]: { id: crypto.randomUUID(), password, confirmed: true, username } });
 
-async function device(browser, srv, supa, { github } = {}) {
+async function device(browser, srv, supa) {
   const ctx = await browser.newContext({ serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const d = { ctx, page, errors: [], dialogs: [], answer: true, answers: [] };   // answers: one per confirm, then `answer`
@@ -338,7 +338,6 @@ async function device(browser, srv, supa, { github } = {}) {
     await route.fulfill({ response: res, body: (await res.text()).replace(/SUPABASE_ANON_KEY = '[^']*'/, "SUPABASE_ANON_KEY = 'test-anon-key'") });
   });
   await page.route(SUPA + '/**', supa.handler);
-  if (github) await page.route('https://api.github.com/**', github.handler);
   await page.goto(srv.base);
   await page.waitForSelector('#home');
   return d;
@@ -376,41 +375,5 @@ const pillOk = page => page.locator('#btn-sync[data-state=ok]').waitFor({ timeou
 const serverTexts = (supa, uid) => [...supa.state.rows.values()].filter(r => r.owner === uid && !r.deleted).map(r => r.data.text).sort();
 const uidOf = (supa, email) => supa.state.users.get(email).id;
 
-
-// Fake GitHub contents API for one private repo: data.json and files.
-function fakeGithub() {
-  const gh = { sha: null, data: null, files: new Map(), handler: async route => {
-    const req = route.request(), url = new URL(req.url());
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Content-Type': 'application/json' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (url.pathname.endsWith('/contents/data.json') && req.method() === 'GET') {
-      if (!gh.data) return route.fulfill({ status: 404, headers, body: '{}' });
-      return route.fulfill({ status: 200, headers, body: JSON.stringify({ sha: gh.sha, encoding: 'base64', content: Buffer.from(gh.data).toString('base64') }) });
-    }
-    if (url.pathname.endsWith('/contents/data.json') && req.method() === 'PUT') {
-      const b = JSON.parse(req.postData());
-      gh.data = Buffer.from(b.content, 'base64').toString('utf8'); gh.sha = 'sha' + Date.now();
-      return route.fulfill({ status: 200, headers, body: JSON.stringify({ content: { sha: gh.sha } }) });
-    }
-    if (/\/contents\//.test(url.pathname) && req.method() === 'PUT') {
-      gh.files.set(url.pathname.replace(/^.*\/contents\//, ''), 1);
-      return route.fulfill({ status: 201, headers, body: JSON.stringify({ content: {} }) });
-    }
-    if (/\/repos\/[^/]+\/[^/]+$/.test(url.pathname)) return route.fulfill({ status: 200, headers, body: JSON.stringify({ private: true, permissions: { push: true } }) });
-    return route.fulfill({ status: 404, headers, body: '{}' });
-  } };
-  gh.items = () => (gh.data ? JSON.parse(gh.data).items : []);
-  return gh;
-}
-
-// Connect GitHub sync through the settings window.
-async function connectGithub(page, repo = 'someone/yaddas-data') {
-  await page.click('#btn-menu');
-  await page.click('#btn-settings');
-  await page.fill('#sync-form [name=repo]', repo);
-  await page.fill('#sync-form [name=token]', 'github_pat_fake');
-  await page.click('#btn-sync-save');
-}
-
-module.exports = { startServer, fakeSupabase, SUPA, SITE, user, device, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf, fakeGithub, connectGithub };
+module.exports = { startServer, fakeSupabase, SUPA, SITE, user, device, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf };
 

@@ -35,7 +35,6 @@
     <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.3 9 5.1"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
-    <symbol id="i-key" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
@@ -65,7 +64,7 @@
       <h1 id="page-title">Bu gün</h1>
       <div class="top-actions">
         <button id="btn-account" class="acc-pill" hidden title="Hesab"></button>
-        <button id="btn-sync" class="sync" data-state="off" title="Sinxronizasiyanı qur">Bu cihazda</button>
+        <button id="btn-sync" class="sync" data-state="off" title="Qeydlər yalnız bu cihazdadır. Hesaba girmək üçün toxun.">Bu cihazda</button>
         <button id="btn-menu" class="icon-btn menu-btn" title="Daha çox" aria-label="Menyu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span class="dot" id="menu-dot" hidden></span></button>
       </div>
     </div>
@@ -174,9 +173,8 @@
         <input type="file" id="file-pack" accept="application/json,.json" hidden>
         <button class="menu-item" id="btn-feed" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span>Lent</span><span class="badge soft" id="count-feed"></span></button>
         <button class="menu-item" id="btn-social" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span>Dostlar</span><span class="badge soft" id="count-social"></span></button>
-        <button class="menu-item" id="btn-friends"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span><span id="btn-friends-label">GitHub ilə dostlar (köhnə üsul)</span><span class="badge soft" id="count-friends"></span></button>
         <button class="menu-item" id="btn-account-menu"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span id="account-menu-label">Hesab</span><span class="count" id="account-name"></span></button>
-        <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ayarlar, sinxronizasiya, yedək</span></button>
+        <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ayarlar və yedək</span></button>
       </div>
     </div>
   </dialog>
@@ -491,49 +489,6 @@
     </div>
   </dialog>
 
-  <!-- Friends' notes (read-only, from their own repos) -->
-  <dialog id="friends-dialog">
-    <div class="view-head pick-head">
-      <div class="pick-title"><b>GitHub ilə dostlar</b><span id="friends-stat" class="muted"></span></div>
-      <span class="spacer"></span>
-      <button type="button" id="friends-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></button>
-      <button type="button" id="friends-close" class="icon-btn" aria-label="Bağla" title="Bağla"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-    </div>
-    <div class="pick-tools">
-      <select id="friends-who" aria-label="Dost"></select>
-      <button type="button" class="chip" data-ftype="fact">Faktlar</button>
-      <button type="button" class="chip" data-ftype="quote">Materiallar</button>
-      <button type="button" class="chip" data-ftype="question">Suallar</button>
-      <button type="button" class="chip" id="friends-only-new">Yalnız yenilər</button>
-    </div>
-    <div class="view-main" id="friends-main">
-      <input type="search" id="friends-q" placeholder="Dostların qeydlərində axtar…" autocomplete="off">
-      <p id="friends-msg" class="msg"></p>
-      <div id="friends-list"></div>
-      <details class="friends-help">
-        <summary>Dost əlavə et / sil</summary>
-        <div id="friends-manage"></div>
-        <form id="friend-form" autocomplete="off">
-          <label>Dostun adı <input name="fname" type="text" placeholder="məs. Orxan"></label>
-          <label>Onun məlumat reposu <input name="frepo" type="text" placeholder="istifadəçi/yaddas-data" autocapitalize="off" spellcheck="false"></label>
-          <label>Onun verdiyi token <span class="muted">(yalnız oxumaq üçün)</span>
-            <input name="ftoken" type="password" placeholder="github_pat_…"></label>
-          <p id="friend-form-msg" class="msg"></p>
-          <menu><span class="spacer"></span><button type="submit" class="primary">Əlavə et</button></menu>
-        </form>
-        <div class="muted friends-howto">
-          <p><b>Dost nə etməlidir:</b></p>
-          <ol>
-            <li>Bu saytı açsın, öz GitHub hesabında <b>private</b> repo (məs. <code>yaddas-data</code>) yaradıb Ayarlardan qoşsun. Onun qeydləri onun öz reposunda olacaq, səninkilərlə qarışmayacaq.</li>
-            <li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token: yalnız həmin repo, <b>Contents: Read-only</b>.</li>
-            <li>Repo adını və bu yeni tokeni sənə göndərsin. (Bu token ilə yalnız oxumaq olar, heç nəyi dəyişmək olmaz. İstəsə istənilən vaxt silə bilər.)</li>
-          </ol>
-          <p>Sən də öz qeydlərini dosta göstərmək istəsən, eyni qaydada özün üçün yalnız oxumaq icazəli ikinci token yaradıb ona göndər. Diqqət: bu token reponun hamısını, “Yalnız mən” qeydləri də daxil, oxumağa imkan verir. Sinxronizasiya üçün istifadə etdiyin tokeni heç kimə vermə.</p>
-        </div>
-      </details>
-    </div>
-  </dialog>
-
   <!-- Shared records of friends and everyone (stage 5) -->
   <dialog id="feed-dialog">
     <div class="view-head pick-head">
@@ -582,29 +537,12 @@
         <div id="social-friends" class="social-list"></div>
         <p id="social-empty" class="muted" hidden>Hələ dostun yoxdur. Yuxarıda istifadəçi adı ilə axtar və sorğu göndər.</p>
       </section>
-      <p class="muted small-note social-old"><button type="button" id="social-old" class="link">GitHub ilə dostlar (köhnə üsul) →</button></p>
     </div>
   </dialog>
 
   <dialog id="sync-dialog">
     <form id="sync-form">
       <h2 tabindex="-1" autofocus>Ayarlar</h2>
-      <h3 class="set-h">Sinxronizasiya</h3>
-      <p class="muted">Qeydlər və şəkillər sənin <b>private</b> GitHub reponda saxlanılır.
-        Telefon və kompüterdə eyni repo və token yaz, hər ikisində eyni qeydlər görünəcək.</p>
-      <label>Məlumat reposu
-        <input name="repo" type="text" placeholder="istifadəçi/yaddas-data" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-      </label>
-      <label>Token <span class="muted">(fine-grained, yalnız bu repo, Contents: Read and write)</span>
-        <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required>
-      </label>
-      <p class="muted">Token yalnız bu cihazda saxlanılır və yalnız api.github.com-a göndərilir.</p>
-      <p id="sync-msg" class="msg"></p>
-      <menu>
-        <button type="button" id="btn-sync-off" class="danger" hidden>Söndür</button>
-        <span class="spacer"></span>
-        <button type="submit" class="primary" id="btn-sync-save">Qoş</button>
-      </menu>
       <h3 class="set-h">Yedək</h3>
       <p class="muted" id="storage-note"></p>
       <div class="set-row">
@@ -626,7 +564,7 @@
       <div data-acc="off">
         <p><b>Onlayn hesab hələ qoşulmayıb.</b></p>
         <p class="muted">Tezliklə burada hesab açıb qeydlərini bütün cihazlarda saxlaya və dostlarla paylaşa biləcəksən.
-          İndilik qeydlər bu cihazda (və GitHub sinxronu qoşulubsa, orada) qalır.</p>
+          İndilik qeydlər bu cihazda qalır.</p>
       </div>
       <div class="seg" data-acc="signin signup">
         <button type="button" data-mode="signin">Giriş</button>
@@ -691,7 +629,6 @@
   <script src="review.js"></script>
   <script src="home.js"></script>
   <script src="pack.js"></script>
-  <script src="friends.js"></script>
   <script src="books.js"></script>
   <script src="account.js"></script>
   <script src="cloud.js"></script>

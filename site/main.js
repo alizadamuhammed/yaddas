@@ -59,6 +59,5 @@ startData();
 $('#store-warn button').addEventListener('click', () => { saveLocal(); if (typeof saveCloud === 'function') saveCloud(); });
 dataReady.then(() => {
   render();
-  setSyncStatus(syncCfg ? 'busy' : 'off');
-  if (syncCfg) runSync();
+  renderSyncPill();
 });

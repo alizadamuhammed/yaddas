@@ -1,7 +1,7 @@
 'use strict';
 // Online sync (Supabase): the signed-in account's records in the `items` table,
 // pictures and book PDFs in the private Storage bucket `images` under '<uid>/<path>'.
-// Same rule as GitHub sync: the newer `updated` wins (the server enforces it too).
+// The newer `updated` wins (the server enforces it too).
 // Works offline: what has not reached the server is simply sent on the next run.
 
 const CLOUD_PAGE = 500;      // rows per pull request
@@ -142,7 +142,6 @@ async function cloudPull(uid, stale) {
   if (gotNew) {
     saveLocal();
     render();
-    scheduleSync();   // GitHub, if it is on, gets them too
   }
 }
 
@@ -233,7 +232,7 @@ async function cloudDownloadImage(path) {
   if (!cloudOn()) return null;
   const res = await storageFetch('GET', 'authenticated/images/' + cloudPath(path));
   if (!res.ok) return null;
-  const rec = { path, blob: await res.blob(), pending: true, sent: [] };   // a GitHub repo whose notes point at it gets a copy too
+  const rec = { path, blob: await res.blob() };
   await putImageRec(rec);
   cloud.imgs[path] = 1;
   saveCloud();
@@ -241,7 +240,7 @@ async function cloudDownloadImage(path) {
 }
 
 // ---------- Switching accounts ----------
-// Each account has its own notes, GitHub settings, friends and sync state on this device.
+// Each account has its own notes, friends and sync state on this device.
 // Switches run one after another; each resolves to what the old account had ({ uid, items, cloud }).
 let scopeChain = Promise.resolve();
 function switchScope(uid) {
@@ -259,13 +258,10 @@ async function doSwitchScope(uid) {
   const old = { uid: scopeUid, items, cloud };
   saveLocal();
   saveCloud();
-  clearTimeout(syncTimer);
   clearTimeout(cloudTimer);
   itemsLoaded = false;   // until the new account's notes are read, nothing is saved
   scopeUid = uid;
   STORE_KEY = scopePrefix(uid) + 'v1';
-  SYNC_KEY = scopePrefix(uid) + 'sync';
-  syncCfg = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
   items = [];   // what is written while loading lands here and is merged in (loadScope)
   rv = null;   // a review of the other account's cards
   document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== 'account-dialog') d.close(); });
@@ -275,8 +271,7 @@ async function doSwitchScope(uid) {
   itemsLoaded = true;
   if (more) { saveLocal(); scheduleCloud(); }
   render();
-  setSyncStatus(syncCfg ? 'busy' : 'off');
-  if (syncCfg) runSync();
+  renderSyncPill();
   if (lost.length) alert('Hesab dəyişdi, açıq pəncərə bağlandı. Bu mətn saxlanmamışdı (lazımdırsa, köçürüb yenidən yaz):\n\n' + lost.join('\n\n———\n\n'));
   return old;
 }
@@ -301,7 +296,6 @@ function unsavedTexts() {
 // the button in the account window still moves them by hand.
 // Moved notes leave the signed-out list (no copy stays behind to come back later).
 const GUEST_KEY = scopePrefix(null) + 'v1';
-const GUEST_SYNC_KEY = scopePrefix(null) + 'sync';
 const guestLive = async () => (await readItems(GUEST_KEY)).filter(i => !i.deleted);
 const countable = list => list.filter(i => i.type !== 'session').length;
 
@@ -329,48 +323,17 @@ async function offerDeviceNotes(uid) {
   await moveGuestNotes(uid, fresh);
 }
 
-// GitHub sync belongs to one side only: the account or the signed-out notes, never both
-// (else the repo would carry notes from one side to the other).
-// Moving NEVER writes to the GitHub repo: no deletion marks, nothing removed. The repo may be
-// shared with another device or with the original app (same data.json), where a deletion
-// mark would delete the user's real notes. Only a note deleted by hand is deleted in GitHub.
 async function moveGuestNotes(uid, list) {
   if (scopeUid !== uid || !list.length) return 0;
   await flushSaves();
   const all = await readItems(GUEST_KEY);
   const ids = new Set(list.map(i => i.id));
-  const rest = all.filter(i => !ids.has(i.id));
-  const guestSync = JSON.parse(localStorage.getItem(GUEST_SYNC_KEY) || 'null');
-  let takeGh = false;
-  if (guestSync && !rest.some(i => !i.deleted)) {
-    if (syncCfg?.repo === guestSync.repo) takeGh = true;
-    else if (!syncCfg) takeGh = confirm(`Hesabsız rejimdə GitHub sinxronu (${guestSync.repo}) qoşulub. O da hesaba keçsin?\n\n` +
-      `“OK”: ${guestSync.repo} bundan sonra bu hesabla sinxronlaşacaq.\n` +
-      '“Cancel”: GitHub hesabsız rejimdə qalır. Köçürülən qeydlər GitHub-da olduğu kimi qalır (heç nə silinmir), ' +
-      'sadəcə bu cihazda hesabsız rejimdə bir daha göstərilmir.');
-  }
-  // With GitHub the hand-made deletions go along too, so the repo cannot bring those notes back.
-  items = mergeItems(items, takeGh ? all.filter(i => ids.has(i.id) || i.deleted) : list);
+  items = mergeItems(items, list);
   await saveLocal();
   if (storeError) { alert('Köçürülmədi: ' + storeError); return 0; }
-  if (takeGh) {
-    if (!syncCfg) { syncCfg = guestSync; lsSet(SYNC_KEY, JSON.stringify(syncCfg)); }
-    localStorage.removeItem(GUEST_SYNC_KEY);
-    localStorage.removeItem(GUEST_SYNC_KEY + '.last');
-    await kvSave(GUEST_KEY, { version: 1, items: [] });
-  } else {
-    // The signed-out side keeps its repo (if any): remember the moved ids, so its sync
-    // neither shows them again nor deletes them (runSync in sync.js).
-    if (guestSync) {
-      const moved = new Set((await kvGet(MOVED_KEY).catch(() => null)) || []);
-      for (const id of ids) moved.add(id);
-      await kvSave(MOVED_KEY, [...moved]);
-    }
-    await kvSave(GUEST_KEY, { version: 1, items: rest });
-  }
+  await kvSave(GUEST_KEY, { version: 1, items: all.filter(i => !ids.has(i.id)) });
   render();
   scheduleCloud(0);
-  if (takeGh) { setSyncStatus('busy'); runSync(); } else scheduleSync();
   updateMoveButton();
   return countable(list);
 }
@@ -421,7 +384,7 @@ accountListeners.push(async ({ user }) => {
     }
     dropOnSignOut = null;
     cloudState = null;
-    setSyncStatus(syncCfg ? ghState.kind : 'off', ghState.detail);
+    renderSyncPill();
     return;
   }
   setCloudStatus('busy');

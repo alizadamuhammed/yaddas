@@ -1,10 +1,10 @@
 'use strict';
 // Stage 2 fixes: notes in IndexedDB (big lists, full storage), what stays per account,
-// account switches in the middle of things, and one GitHub repo for one side only.
+// account switches in the middle of things, moved notes stay with the account.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { startServer, fakeSupabase, user, device: mkDevice, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf, fakeGithub, connectGithub } = require('./helpers');
+const { startServer, fakeSupabase, user, device: mkDevice, signIn, signOut, addNote, texts, syncNow, pillOk, serverTexts, uidOf } = require('./helpers');
 
 let browser, srv;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -109,19 +109,18 @@ test('pull zamanı hesabdan çıxılsa, gələn sətirlər hesabsız qeydlərə 
   await D.ctx.close();
 });
 
-test('hesab dəyişəndə: kitab oxuyucusu bağlanır, saxlanmamış mətn xəbərdarlıqla göstərilir, dostlar və kitab səhifəsi hesaba aiddir', async () => {
+test('hesab dəyişəndə: kitab oxuyucusu bağlanır, saxlanmamış mətn xəbərdarlıqla göstərilir, kitab səhifəsi hesaba aiddir', async () => {
   const supa = fakeSupabase({ users: user('r@example.com', 'rena') });
   const D = await device(supa);
   await signIn(D.page, 'r@example.com');
   await pillOk(D.page);
-  // A book open in the reader (stands in for a real PDF), and the account's friends.
+  // A book open in the reader (stands in for a real PDF).
   await D.page.evaluate(() => {
     const now = Date.now();
     const book = { id: 'bk1', type: 'book', title: 'A-nın kitabı', file: 'books/bk1.pdf', created: now, updated: now };
     items.push(book); changed();
     rd = { book, pdf: null, current: 7 };
     reader.hidden = false;
-    friends = [{ name: 'Dost', repo: 'dost/data', token: 'github_pat_dost' }]; saveFriends();
     saveBookPos('bk1', 7);
   });
   await D.page.evaluate(() => openEditor());
@@ -134,16 +133,11 @@ test('hesab dəyişəndə: kitab oxuyucusu bağlanır, saxlanmamış mətn xəb�
   assert.equal(await D.page.locator('#reader').isHidden(), true);
   assert.equal(await D.page.locator('#editor').evaluate(d => d.open), false);
   assert.ok(D.dialogs.some(m => m.includes('Yarımçıq fikir')), D.dialogs.join('|'));
-  assert.deepEqual(await D.page.evaluate(() => friends), [], "the account's friends are not shown signed out");
   assert.deepEqual(await D.page.evaluate(() => bookPos()), {});
-  assert.equal(await D.page.evaluate(() => localStorage.getItem('yaddas-online.friends')), null);
   // The reader's last page was saved in the account it belongs to.
   const uid = uidOf(supa, 'r@example.com');
   const book = await D.page.evaluate(u => kvGet(scopePrefix(u) + 'v1').then(v => v.items.find(i => i.id === 'bk1')), uid);
   assert.equal(book.page, 7);
-  // Back in: the friends are there again.
-  await signIn(D.page, 'r@example.com');
-  await D.page.waitForFunction(() => friends.length === 1);
   await D.ctx.close();
 });
 
@@ -170,63 +164,17 @@ test('çıxışda yüklənməmiş şəkil də sayılır', async () => {
   await D.ctx.close();
 });
 
-test('GitHub bir tərəfə aiddir: hesabsız qeydlərlə birlikdə hesaba keçir, sonra hesabsız rejimdə həmin repo qoşulmur', async () => {
-  const supa = fakeSupabase({ users: user('g@example.com', 'gulnar') });
-  const gh = fakeGithub();
-  const D = await device(supa, { github: gh });
-  await addNote(D.page, 'Qonaq qeydi');
-  await connectGithub(D.page);
-  await D.page.waitForFunction(() => ghState.kind === 'ok');
-  await D.page.click('#btn-sync-close');
-  assert.deepEqual(gh.items().map(i => i.text), ['Qonaq qeydi']);
-
-  D.answers = [true, true];   // move the notes; take GitHub along
-  await signIn(D.page, 'g@example.com');
-  await idle(D.page);
-  await D.page.waitForFunction(() => ghState.kind === 'ok');
-  assert.ok(D.dialogs.some(m => m.startsWith('Hesabsız rejimdə GitHub sinxronu (someone/yaddas-data) qoşulub.')), D.dialogs.join('|'));
-  assert.equal(await D.page.evaluate(() => syncCfg?.repo), 'someone/yaddas-data');
-  assert.equal(await D.page.evaluate(() => localStorage.getItem('yaddas-online.sync')), null);
-  assert.deepEqual(serverTexts(supa, uidOf(supa, 'g@example.com')), ['Qonaq qeydi']);
-  await addNote(D.page, 'Hesab qeydi');
-  await idle(D.page);
-  await D.page.waitForFunction(() => ghState.kind === 'ok' && !syncRunning);
-
-  // Signed out: no GitHub, and nothing of the account's comes back here.
-  await signOut(D.page);
-  assert.equal(await D.page.evaluate(() => syncCfg), null);
-  assert.deepEqual(await texts(D.page), []);
-  // The same repo cannot be connected to the signed-out notes now.
-  await connectGithub(D.page);
-  await D.page.locator('#sync-msg', { hasText: 'başqa hesab üçün qoşulub' }).waitFor();
-  assert.equal(await D.page.evaluate(() => syncCfg), null);
-  await D.ctx.close();
-});
-
-test('GitHub hesabsız rejimdə qalanda köçürülən qeydlər repoda qalır (silinmir), hesabsız tərəfə qayıtmır', async () => {
+test('köçürülən qeyd hesabsız tərəfə qayıtmır; yenidən girəndə yalnız sonra yazılan qeyd təklif olunur', async () => {
   const supa = fakeSupabase({ users: user('h@example.com', 'hikmet') });
-  const gh = fakeGithub();
-  const D = await device(supa, { github: gh });
+  const D = await device(supa);
   await addNote(D.page, 'Köçəcək');
-  await connectGithub(D.page);
-  await D.page.waitForFunction(() => ghState.kind === 'ok');
-  await D.page.click('#btn-sync-close');
-
-  D.answers = [true, false];   // move the notes; GitHub stays signed out
+  D.answers = [true];   // move the notes
   await signIn(D.page, 'h@example.com');
   await idle(D.page);
-  assert.equal(await D.page.evaluate(() => syncCfg), null, 'the account has no GitHub');
   assert.deepEqual(serverTexts(supa, uidOf(supa, 'h@example.com')), ['Köçəcək']);
   await signOut(D.page);
-  await D.page.waitForFunction(() => ghState.kind === 'ok' && !syncRunning);
-  assert.equal(await D.page.evaluate(() => syncCfg?.repo), 'someone/yaddas-data');
   assert.deepEqual(await texts(D.page), [], 'the moved note is not shown signed out again');
-  assert.deepEqual(gh.items().map(i => [i.text, !!i.deleted]), [['Köçəcək', false]], 'nothing deleted in GitHub');
-  // A new signed-out note still syncs, and the moved one stays in the repo untouched.
   await addNote(D.page, 'Hesabsız yeni');
-  await D.page.evaluate(() => runSync());
-  await D.page.waitForFunction(() => ghState.kind === 'ok' && !syncRunning);
-  assert.deepEqual(gh.items().filter(i => !i.deleted).map(i => i.text).sort(), ['Hesabsız yeni', 'Köçəcək']);
   assert.deepEqual(await texts(D.page), ['Hesabsız yeni']);
   // Signing in again: only the new note is offered (Cancel), the moved one is in the account.
   D.dialogs.length = 0;
@@ -236,5 +184,6 @@ test('GitHub hesabsız rejimdə qalanda köçürülən qeydlər repoda qalır (s
   assert.equal(D.dialogs.length, 1);
   assert.match(D.dialogs[0], /1 qeyd/);
   assert.deepEqual(await texts(D.page), ['Köçəcək']);
+  assert.deepEqual(D.errors, []);
   await D.ctx.close();
 });
