@@ -3,26 +3,17 @@
 // Loaded first; images.js, sync.js, ocr.js, review.js add to it; main.js starts the app.
 
 // ---------- Local storage ----------
-const STORE_KEY = 'yaddas.v1';
-
-function loadLocal() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    return Array.isArray(data?.items) ? data.items : [];
-  } catch {
-    return [];
-  }
-}
-
+// The notes are kept in IndexedDB (store.js); saving is queued there.
 function saveLocal() {
-  localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, items }));
+  if (!itemsLoaded) return Promise.resolve();
+  return kvSave(STORE_KEY, { version: 1, items });
 }
 
 navigator.storage?.persist?.();
 
 // All records, including deleted ones (kept as tombstones so a deletion
 // on one device also reaches the others).
-let items = loadLocal();
+let items = [];   // filled by store.js (dataReady)
 const live = () => items.filter(i => !i.deleted);
 const byId = id => items.find(i => i.id === id);
 
@@ -31,25 +22,88 @@ function changed() {
   saveLocal();
   render();
   scheduleSync();
+  if (typeof scheduleCloud === 'function') scheduleCloud();
 }
 
 // Change one record and stamp it.
+// A card (a record with `srs`) has two parts that change apart: its content and its review schedule.
+// `cupdated` stamps the content, `srs.t` the schedule; `updated` stays the record's version for the
+// sync (servers and GitHub keep the newer one), always the newest of the two.
+// A grade (a patch with `srs`) leaves the content stamp as it was.
 function touch(it, patch) {
-  Object.assign(it, patch, { updated: Date.now() });
+  const now = patch.srs?.t ?? Date.now();
+  if (patch.srs) it.cupdated = contentStamp(it);   // (an earlier write by another app becomes the content stamp)
+  else if (it.srs) it.cupdated = now;
+  Object.assign(it, patch, { updated: now });
+}
+// When the content last changed. A newer `updated` than both stamps means a write by an app that does not
+// know them (the original app: whole-record writes): that write counts as content.
+function contentStamp(it) {
+  const u = it.updated || 0;
+  if (it.cupdated == null || u > Math.max(it.cupdated, it.srs?.t || 0, it.mv || 0)) return u;
+  return it.cupdated;
+}
+const scheduleStamp = it => it.srs?.t || 0;
+
+// Stage 5: who may see a record (data.visibility; only with an online account, see feed.js
+// and supabase/005_sharing.sql). Missing means private.
+const VIS_LABEL = { private: '🔒 Yalnız mən', friends: '👥 Dostlar', public: '🌍 Hamı' };
+const SHAREABLE = ['fact', 'quote', 'question'];
+const visOf = it => (SHAREABLE.includes(it?.type) && ['friends', 'public'].includes(it?.visibility) ? it.visibility : 'private');
+const sharingOn = () => typeof account !== 'undefined' && !!account.user && scopeUid === account.user.id;
+// The "Kim görə bilər" field of a form: shown only with an account, filled from the record.
+function fillVisField(root, it, type) {
+  const box = root.querySelector('[data-vis]');
+  if (!box) return;
+  box.hidden = !(sharingOn() && SHAREABLE.includes(type));
+  const sel = box.tagName === 'SELECT' ? box : box.querySelector('select');
+  sel.value = visOf(it ? { ...it, type } : null);
+}
+// What the form adds to the record: nothing when the field is hidden (the record keeps its value).
+function readVisField(root) {
+  const box = root.querySelector('[data-vis]');
+  if (!box || box.hidden) return {};
+  return { visibility: (box.tagName === 'SELECT' ? box : box.querySelector('select')).value };
 }
 
 // Record kinds: fact, quote (material), question (NHN or Xəmsə), draft, book, session (a review in the archive).
 const TYPES = ['fact', 'quote', 'question', 'draft', 'book', 'session'];
 
-// Merge two lists by id; the newer `updated` wins.
+// Merge two lists by id; the newer `updated` wins. For cards the content and the review schedule
+// are chosen apart (each from the side that changed it last), so a grade on one device does not undo an
+// edit made on another, nor an edit a grade.
 function mergeItems(local, remote) {
   const map = new Map(local.map(i => [i.id, i]));
   for (const it of remote) {
     if (!it?.id || !TYPES.includes(it.type)) continue;
     const cur = map.get(it.id);
-    if (!cur || (it.updated || 0) > (cur.updated || 0)) map.set(it.id, it);
+    map.set(it.id, cur ? mergeRecord(cur, it) : it);
   }
   return [...map.values()];
+}
+const REVIEW_KEYS = ['srs', 'learn', 'misses'];
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function mergeRecord(a, b) {
+  const W = (b.updated || 0) > (a.updated || 0) ? b : a;   // the plain rule
+  if (!a.srs && !b.srs) return W;
+  const L = W === a ? b : a;
+  const ca = contentStamp(W), cl = contentStamp(L);
+  const C = cl > ca ? L : W;
+  const R = scheduleStamp(L) > scheduleStamp(W) ? L : W;
+  if (C.deleted) return C === W ? W : { ...C, updated: (W.updated || 0) + 1 };
+  const misses = Math.max(a.misses || 0, b.misses || 0);
+  const out = { ...C };
+  for (const k of REVIEW_KEYS) { if (R[k] === undefined) delete out[k]; else out[k] = R[k]; }
+  if (misses) out.misses = misses;
+  if (misses > (R.misses || 0)) out.learn = true;   // the other side marked a miss later (the original app)
+  if (C === W && REVIEW_KEYS.every(k => sameJson(out[k], W[k]))) return W;
+  // Something of both: a new version, newer than both, so it reaches every copy (servers keep the newer).
+  // The stamps stay honest: `cupdated` and `srs.t` as they were; `mv` marks this version as a merge,
+  // so it is not taken for a write by another app (see contentStamp).
+  out.cupdated = contentStamp(C);
+  out.updated = (W.updated || 0) + 1;
+  out.mv = out.updated;
+  return out;
 }
 
 // ---------- Text helpers ----------
@@ -104,6 +158,18 @@ function el(tag, props = {}, ...children) {
   }
   for (const c of children) if (c != null && c !== false) node.append(c);
   return node;
+}
+
+// A short message at the bottom instead of alert(): it does not block, and can carry a button or two.
+// Inside an open modal dialog it goes into the dialog (the page under a modal is inert).
+function toast(text, actions = [], ms = 4000) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  const box = el('div', { className: 'toast', role: 'status' }, el('span', { textContent: text }),
+    ...actions.map(([label, fn]) => el('button', { type: 'button', textContent: label, onclick: () => { box.remove(); fn(); } })));
+  host.append(box);
+  setTimeout(() => box.remove(), ms);
+  return box;
 }
 
 // Dates in Azerbaijani (browsers often lack the month names).
@@ -194,7 +260,7 @@ const $ = sel => document.querySelector(sel);
 
 // ---------- Filtering ----------
 function haystack(it) {
-  const parts = [it.text, it.answer, it.source, it.author, it.page, it.note, it.link, (it.tags || []).join(' ')];
+  const parts = [it.text, it.answer, it.prompt, it.source, it.author, it.page, it.note, it.link, (it.tags || []).join(' ')];
   if (it.type === 'question') parts.push(it.accept, it.reject, it.comment, it.sources, it.theme, it.venue,
     ...(it.rows || []).flatMap(r => [r.q, r.a]));
   return fold(parts.join(' \n '));
@@ -254,7 +320,7 @@ function render() {
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.type === state.type));
   $('#page-title').textContent = PAGE_TITLE[state.type];
   document.title = isHome ? 'Yaddaş dəftəri' : `${PAGE_TITLE[state.type]} · Yaddaş`;
-  $('#count-review').textContent = all.filter(i => i.learn && isCard(i)).length || '';
+  $('#count-review').textContent = all.filter(i => isCard(i) && isDueCard(i)).length || '';   // due today (spaced repetition)
   $('#count-books').textContent = all.filter(i => i.type === 'book').length || '';
   const openDrafts = all.filter(i => i.type === 'draft' && !draftDone(i)).length;
   $('#count-draft').textContent = openDrafts || '';
@@ -326,9 +392,21 @@ function render() {
   $('#btn-filter-show').textContent = `${rows.length} nəticəni göstər`;
   empty.hidden = rows.length > 0;
   empty.textContent = total === 0
-    ? ({ fact: 'Hələ fakt yoxdur. “+” ilə ilkini əlavə edin.', quote: 'Hələ material yoxdur. Kitabdan bir parça əlavə edin.',
-         question: 'Hələ sual yoxdur. “+” ilə NHN sualı və ya Xəmsə mövzusu yazın.' })[state.type]
+    ? ({ fact: 'Hələ fakt yoxdur. “+” ilə ilkini əlavə et.', quote: 'Hələ material yoxdur. Kitabdan bir parça əlavə et.',
+         question: 'Hələ sual yoxdur. “+” ilə NHN sualı və ya Xəmsə mövzusu yaz.' })[state.type]
     : 'Heç nə tapılmadı.';
+}
+
+// Where a pack card came from: the pack, its question group and, if the pack had it, the question itself.
+function fromPackView(fp) {
+  const box = el('div', { className: 'from-pack' },
+    el('p', { className: 'muted', textContent: '📦 ' + [fp.title || fp.id, fp.groupTitle].filter(Boolean).join(' · ') }));
+  if (fp.question) box.append(el('details', {},
+    el('summary', { textContent: 'Orijinal sual' }),
+    el('p', { textContent: fp.question }),
+    fp.answer ? el('p', {}, el('b', { textContent: 'Cavab: ' }), fp.answer) : null,
+    fp.comment ? el('p', { className: 'muted' }, el('b', { textContent: 'Şərh: ' }), fp.comment) : null));
+  return box;
 }
 
 function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
@@ -350,7 +428,7 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   if (title) {
     li.classList.add('has-title');
     li.append(hidden
-      ? el('p', { className: 'title hidden-answer', textContent: '• • •', title: 'Cavabı görmək üçün toxunun' })
+      ? el('p', { className: 'title hidden-answer', textContent: '• • •', title: 'Cavabı görmək üçün toxun' })
       : el('p', { className: 'title' }, highlighted(title, words)));
   }
   if (it.text) li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
@@ -371,10 +449,13 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   if (link) badges.push(link);
   if (it.type === 'quote' && it.used) badges.push(el('span', { className: 'badge-used', textContent: '✓ sualda istifadə olunub' }));
   if (it.learn && isCard(it)) badges.push(el('span', { className: 'badge-learn', textContent: '↻ təkrarlanmalı' }));
+  if (sharingOn() && visOf(it) !== 'private') badges.push(el('span', { className: 'badge-vis', textContent: VIS_LABEL[visOf(it)] }));
   for (const b of badges) metaEl.append(metaEl.childNodes.length ? ' · ' : '', b);
   if (metaEl.childNodes.length) li.append(metaEl);
 
   if (it.note) li.append(el('p', { className: 'note' }, highlighted(it.note, words)));
+  if (mode === 'view' && it.type === 'fact' && it.prompt) li.append(el('p', { className: 'prompt-view' }, el('b', { textContent: 'Təkrar sualı: ' }), it.prompt));
+  if (mode === 'view' && it.fromPack) li.append(fromPackView(it.fromPack));
   if (it.images?.length) li.append(el('div', { className: 'thumbs' },
     ...it.images.map(p => thumb(p, { onclick: e => { e.stopPropagation(); openLightbox(p); } }))));
   if (it.tags?.length) li.append(el('div', { className: 'tags' }, ...it.tags.map(t => tagChip(t, { on: state.tags.has(t) }))));
@@ -458,6 +539,7 @@ function openEditor(it = null, prefill = null) {
 
   form.text.value = it?.text ?? pre?.text ?? '';
   form.answer.value = it?.answer ?? '';
+  form.prompt.value = it?.prompt ?? '';
   form.link.value = it?.link ?? '';
   form.source.value = it?.source ?? pre?.source ?? '';
   form.author.value = it?.author ?? pre?.author ?? '';
@@ -468,6 +550,7 @@ function openEditor(it = null, prefill = null) {
   form.note.value = it?.note ?? '';
   form.used.checked = !!it?.used;
   form.star.checked = it ? !!it.star : state.star;
+  fillVisField(form, it, type);
   $('#prefill-note').hidden = !(!it && pre?.auto && pre.source);
   $('#from-book').hidden = !(!it && pre?.bookId);
   if (!it && pre?.bookId) $('#from-book').textContent = `📖 Kitabdan: ${pre.source}${type === 'quote' ? ', səh. ' + pre.page : ''}`;
@@ -529,9 +612,15 @@ function submitEditor() {
     star: form.star.checked,
     images: draftImages,
     link: form.link.value.trim(),
+    ...readVisField(form),
   };
   if (draftBook) Object.assign(data, draftBook);
-  if (type === 'fact') data.answer = form.answer.value.trim();
+  if (type === 'fact') {
+    data.answer = form.answer.value.trim();
+    // The review question: optional; not written at all while it was never used.
+    const prompt = form.prompt.value.trim();
+    if (prompt || byId(editingId)?.prompt) data.prompt = prompt;
+  }
   if (type === 'quote') Object.assign(data, {
     author: form.author.value.trim(),
     page: form.page.value.trim(),
@@ -666,6 +755,7 @@ function renderView() {
   $('#view-body').replaceChildren(renderItem(it, [], { mode: 'view' }));
   $('#view-star').textContent = it.star ? '★ Vacibdir' : '☆ Vacib et';
   $('#view-star').classList.toggle('on', !!it.star);
+  fillVisField($('.view-actions'), it, it.type);
   const rel = relatedTo(it, 3);
   $('#view-related').hidden = !rel.length;
   $('#view-related-list').replaceChildren(...rel.map(r => renderItem(r, [], { mode: 'related' })));
@@ -674,6 +764,13 @@ $('#view-close').addEventListener('click', () => viewDialog.close());
 viewDialog.addEventListener('click', e => { if (e.target === viewDialog) viewDialog.close(); });  // tap outside
 $('#view-edit').addEventListener('click', () => { const it = byId(viewingId); viewDialog.close(); if (it) openEditor(it); });
 $('#view-star').addEventListener('click', () => { const it = byId(viewingId); if (!it) return; touch(it, { star: !it.star }); changed(); renderView(); });
+$('#view-vis').addEventListener('change', e => {
+  const it = byId(viewingId);
+  if (!it) return;
+  touch(it, { visibility: e.target.value });
+  changed();
+  renderView();
+});
 $('#view-img').addEventListener('change', async e => {
   const files = [...e.target.files];
   e.target.value = '';
@@ -753,7 +850,7 @@ function setupTagPick(input) {
     const cur = get();
     chosen.replaceChildren(...(cur.length
       ? cur.map(t => el('button', { type: 'button', className: 'tag on', textContent: '#' + t + ' ✕', title: 'Götür', style: tagStyle(t), onclick: () => toggle(t) }))
-      : [el('span', { className: 'muted', textContent: 'Teq seçilməyib' })]));
+      : [el('span', { className: 'muted', textContent: tagCounts().length ? 'Teq seçilməyib' : 'Teq yaz və Enter bas' })]));
     const q = fold(search.value.trim());
     const counts = tagCounts();
     const shown = counts.filter(([t]) => !q || fold(t).includes(q));
@@ -761,7 +858,7 @@ function setupTagPick(input) {
       ? shown.map(([t, n]) => el('button', {
           type: 'button', className: 'tag' + (cur.includes(t) ? ' on' : ''), style: tagStyle(t), onclick: () => toggle(t),
         }, '#' + t, el('small', { textContent: n })))
-      : [el('span', { className: 'muted', textContent: counts.length ? 'Belə teq yoxdur.' : 'Hələ teq yoxdur.' })]));
+      : counts.length ? [el('span', { className: 'muted', textContent: 'Belə teq yoxdur.' })] : []));
     const typed = normTag(search.value.split(/[,;]/)[0] || '');
     const exists = counts.some(([t]) => t === typed);
     create.hidden = !typed || exists;
@@ -845,7 +942,7 @@ $('#btn-random-next').addEventListener('click', () => showRandom());
 $('#btn-random-close').addEventListener('click', () => randomDialog.close());
 
 // ---------- Navigation ----------
-const PAGE_TITLE = { home: 'Bu gün', fact: 'Faktlar', quote: 'Materiallar', question: 'Suallarım', review: 'Təkrar', draft: 'Qaralama', books: 'Kitablar' };
+const PAGE_TITLE = { home: 'Bu gün', fact: 'Faktlar', quote: 'Materiallar', question: 'Suallar', review: 'Təkrar', draft: 'Qaralama', books: 'Kitablar' };
 const COUNT_WORD = { fact: 'fakt', quote: 'material', question: 'sual' };
 function go(type) {
   if (state.type === type) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -937,6 +1034,6 @@ $('#file-import').addEventListener('change', async e => {
     changed();
     alert(`Bərpa olundu. Qeyd sayı: ${before} → ${live().length}.`);
   } catch {
-    alert('Bu fayl oxunmadı. “Yedəklə” ilə yüklənmiş JSON faylı seçin.');
+    alert('Bu fayl oxunmadı. “Yedəyi endir” ilə alınmış JSON faylını seç.');
   }
 });

@@ -6,7 +6,7 @@
 
 const PDFJS_ROOT = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
 const PDFJS_BUILD = PDFJS_ROOT + 'legacy/build/'; // the legacy build also runs on older phones
-const BOOKPOS_KEY = 'yaddas.bookpos';
+const bookPosKey = () => scopePrefix(scopeUid) + 'bookpos';   // per account, like the notes
 let pdfjsLib = null;
 
 async function loadPdfjs() {
@@ -36,11 +36,11 @@ const books = () => live().filter(i => i.type === 'book').sort((a, b) => (b.open
 const bookLabel = b => [b.author, b.title].filter(Boolean).join(' — ');
 
 // Last page read, per book, on this device (saved to the record when the reader closes).
-const bookPos = () => JSON.parse(localStorage.getItem(BOOKPOS_KEY) || '{}');
+const bookPos = () => { try { return JSON.parse(localStorage.getItem(bookPosKey()) || '{}'); } catch { return {}; } };
 function saveBookPos(id, page) {
   const pos = bookPos();
   pos[id] = page;
-  localStorage.setItem(BOOKPOS_KEY, JSON.stringify(pos));
+  lsSet(bookPosKey(), JSON.stringify(pos));
 }
 
 async function getBookBlob(book, onStatus) {
@@ -49,7 +49,7 @@ async function getBookBlob(book, onStatus) {
   if (!syncCfg) throw new Error('nofile');
   onStatus?.('Kitab GitHub-dan yüklənir…');
   const blob = await downloadImage(book.file);
-  await putImageRec({ path: book.file, blob, pending: false });
+  await putImageRec({ path: book.file, blob, pending: false, sent: [repoKey(blob.repo)] });
   return blob;
 }
 
@@ -60,7 +60,7 @@ function renderLibrary() {
   const pos = bookPos();
   box.replaceChildren(
     el('div', { className: 'lib-head' },
-      el('p', { className: 'muted', textContent: 'PDF kitab əlavə edin, oxuyarkən mətni seçib fakt və ya material kimi saxlayın.' }),
+      el('p', { className: 'muted', textContent: 'PDF kitab əlavə et, oxuyarkən mətni seçib fakt və ya material kimi saxla.' }),
       el('label', { className: 'filebtn primary-file' }, '+ PDF əlavə et',
         el('input', { type: 'file', accept: 'application/pdf,.pdf', hidden: true, onchange: onPdfPicked })),
     ),
@@ -135,7 +135,7 @@ bookForm.addEventListener('submit', async e => {
   }
   const id = newId();
   const file = `books/${id}.pdf`;
-  await putImageRec({ path: file, blob: bookDraft.file, pending: true });
+  await putImageRec({ path: file, blob: bookDraft.file, pending: true, sent: [] });
   const book = { id, type: 'book', title, author, file, pages: bookDraft.pages, page: 1, size: bookDraft.file.size, created: Date.now(), updated: Date.now() };
   items.push(book);
   bookDialog.close();
@@ -145,7 +145,7 @@ bookForm.addEventListener('submit', async e => {
 $('#btn-book-cancel').addEventListener('click', () => bookDialog.close());
 $('#btn-book-delete').addEventListener('click', async () => {
   const b = bookDraft?.book;
-  if (!b || !confirm(`“${b.title}” silinsin? Ondan yazdığınız fakt və materiallar qalacaq.`)) return;
+  if (!b || !confirm(`“${b.title}” silinsin? Ondan yazdığın fakt və materiallar qalacaq.`)) return;
   const file = b.file;
   // Keep only a tombstone so other devices learn about the deletion.
   for (const k of Object.keys(b)) if (!['id', 'type', 'created'].includes(k)) delete b[k];
@@ -191,7 +191,7 @@ async function openReader(book, page) {
   } catch (err) {
     if (rd?.book !== book) return;
     if (err.message === 'nofile' || /tapılmadı|404/.test(err.message)) {
-      setReaderMsg('Bu kitabın PDF faylı bu cihazda yoxdur. Faylı seçin:');
+      setReaderMsg('Bu kitabın PDF faylı bu cihazda yoxdur. Faylı seç:');
       $('#rd-attach').hidden = false;
     } else {
       setReaderMsg('Kitab açılmadı: ' + (err.message === 'Failed to fetch' ? 'internet yoxdur.' : err.message));
@@ -340,7 +340,7 @@ $('#rd-attach-input').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file || !rd) return;
-  await putImageRec({ path: rd.book.file, blob: file, pending: true });
+  await putImageRec({ path: rd.book.file, blob: file, pending: true, sent: [] });
   scheduleSync();
   openReader(rd.book);
 });

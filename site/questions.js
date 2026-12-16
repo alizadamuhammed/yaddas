@@ -1,7 +1,7 @@
 'use strict';
 // My questions: NHN ("Nə? Harada? Nə zaman?") questions and Xəmsə themes (5 questions, 10–50 points).
 
-const Q_STATUS = { idea: 'İdeya', work: 'İşlənir', ready: 'Hazır', played: 'Oynanılıb' };
+const Q_STATUS = { idea: 'İdeya', work: 'İşlənir', ready: 'Hazır', played: 'Oynanıb' };
 const XEMSE_POINTS = [10, 20, 30, 40, 50];
 
 const qDialog = $('#q-dialog');
@@ -29,6 +29,7 @@ function openQEditor(it = null, prefill = null) {
   refreshTagPick(qForm.tags);
   qForm.status.value = v.status || 'idea';
   qForm.star.checked = !!v.star;
+  fillVisField(qForm, it, 'question');
   $('#btn-q-delete').hidden = !it;
   $('#q-copy-msg').textContent = '';
   $('#q-from').hidden = !(qFrom?.fromQuote || qFrom?.fromDraft);
@@ -49,6 +50,7 @@ function readQForm() {
     status: qForm.status.value,
     venue: qForm.venue.value.trim(),
     star: qForm.star.checked,
+    ...readVisField(qForm),
   };
   if (qtype === 'nhn') {
     Object.assign(data, {

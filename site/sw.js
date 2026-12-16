@@ -1,7 +1,8 @@
 // Network first, so a new version shows up right away; cache as offline fallback.
-const CACHE = 'yaddas-v16';
-const CDN_CACHE = 'yaddas-cdn-v1';
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'questions.js', 'drafts.js', 'review.js', 'home.js', 'pack.js', 'friends.js', 'books.js', 'main.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+// Names start with 'yaddas-online-' so this app never touches the caches of the original app on the same domain.
+const CACHE = 'yaddas-online-v18';
+const CDN_CACHE = 'yaddas-online-cdn-v1';
+const ASSETS = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'images.js', 'sync.js', 'ocr.js', 'questions.js', 'drafts.js', 'review.js', 'home.js', 'pack.js', 'friends.js', 'books.js', 'config.js', 'account.js', 'cloud.js', 'profile.js', 'social.js', 'feed.js', 'main.js', 'vendor/supabase.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -10,7 +11,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('yaddas-online-') || /^yaddas-(v|cdn-v)\d+$/.test(k)) && k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

@@ -17,11 +17,14 @@
     <div class="titlebar">
       <h1 id="page-title">Bu gün</h1>
       <div class="top-actions">
-        <button id="btn-sync" class="sync" data-state="off" title="İndi sinxronlaşdır">Sinxron deyil</button>
+        <button id="btn-account" class="acc-pill" hidden title="Hesab"></button>
+        <button id="btn-sync" class="sync" data-state="off" title="Sinxronizasiyanı qur">Bu cihazda</button>
         <button id="btn-menu" class="icon-btn menu-btn" title="Daha çox" aria-label="Menyu">☰<span class="dot" id="menu-dot" hidden></span></button>
       </div>
     </div>
   </header>
+
+  <div id="store-warn" class="store-warn" role="alert" hidden><span></span> <button type="button">Yenidən yaz</button></div>
 
   <main>
     <section id="home" hidden></section>
@@ -49,7 +52,7 @@
 
     <section id="drafts" hidden>
       <div class="quick">
-        <textarea id="draft-input" rows="3" placeholder="Ağlınıza gələni tez yazın: sonra fakta, materiala və ya suala çevirərsiniz…"></textarea>
+        <textarea id="draft-input" rows="3" placeholder="Ağlına gələni tez yaz: sonra fakta, materiala və ya suala çevirərsən…"></textarea>
         <button type="button" id="btn-draft-add" class="primary">+ Qaralamaya at</button>
       </div>
       <div id="draft-filters" class="filters"></div>
@@ -71,7 +74,7 @@
         <select id="sort">
           <option value="new">Ən yeni əvvəldə</option>
           <option value="old">Ən köhnə əvvəldə</option>
-          <option value="edited">Son dəyişən</option>
+          <option value="edited">Son dəyişdirilən</option>
           <option value="az">A–Z</option>
           <option value="shuffle">Qarışıq</option>
         </select>
@@ -88,7 +91,7 @@
           <option value="idea">İdeya</option>
           <option value="work">İşlənir</option>
           <option value="ready">Hazır</option>
-          <option value="played">Oynanılıb</option>
+          <option value="played">Oynanıb</option>
         </select>
         <select id="filter-used" hidden>
           <option value="all">Hamısı</option>
@@ -96,7 +99,7 @@
           <option value="used">Sualda istifadə olunub</option>
         </select>
       </div>
-      <div class="fs-label">Teqlər <span class="muted">(bir neçəsini seçsəniz, hamısı olanlar)</span></div>
+      <div class="fs-label">Teqlər <span class="muted">(bir neçə teq seçsən, hamısı olan qeydlər göstərilir)</span></div>
       <div id="tag-cloud"></div>
       <div class="fs-tools">
         <button id="btn-sources" class="chip">📚 Mənbələrə görə</button>
@@ -120,9 +123,12 @@
         <button class="menu-item" data-go="draft"><span class="mi">📝</span><span>Qaralama</span><span class="badge soft" id="count-draft"></span></button>
         <button class="menu-item" data-go="books"><span class="mi">📚</span><span>Kitablar</span><span class="count" id="count-books"></span></button>
         <button class="menu-item" data-go="tags"><span class="mi">#</span><span>Teqləri idarə et</span></button>
-        <label class="menu-item filebtn" id="pack-label"><span class="mi">📦</span><span>Kart paketini aç (seçərək əlavə et)</span>
+        <label class="menu-item filebtn" id="pack-label"><span class="mi">📦</span><span>Kart paketi aç</span>
           <input type="file" id="file-pack" accept="application/json,.json" hidden></label>
-        <button class="menu-item" id="btn-friends"><span class="mi">👥</span><span>Dostların qeydləri</span><span class="badge soft" id="count-friends"></span></button>
+        <button class="menu-item" id="btn-feed" hidden><span class="mi">🌐</span><span>Lent</span><span class="badge soft" id="count-feed"></span></button>
+        <button class="menu-item" id="btn-social" hidden><span class="mi">🤝</span><span>Dostlar</span><span class="badge soft" id="count-social"></span></button>
+        <button class="menu-item" id="btn-friends"><span class="mi">🔑</span><span id="btn-friends-label">GitHub ilə dostlar (köhnə üsul)</span><span class="badge soft" id="count-friends"></span></button>
+        <button class="menu-item" id="btn-account-menu"><span class="mi">👤</span><span id="account-menu-label">Hesab</span><span class="count" id="account-name"></span></button>
         <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi">⚙</span><span>Ayarlar, sinxronizasiya, yedək</span></button>
       </div>
     </div>
@@ -142,14 +148,17 @@
     <form id="form" method="dialog">
       <h2 id="form-title">Yeni fakt</h2>
       <div class="label-row">
-        <label for="f-text" data-only="fact">Mətn / sual</label>
+        <label for="f-text" data-only="fact">Mətn</label>
         <label for="f-text" data-only="quote">Mətn</label>
         <button type="button" id="btn-ocr" class="small">📷 Şəkildən mətn</button>
       </div>
       <textarea id="f-text" name="text" rows="5" required></textarea>
       <div id="similar" class="similar" hidden></div>
-      <label data-only="fact">Cavab <span class="muted">(doldursanız, fakt təkrar üçün karta çevrilir)</span>
+      <label data-only="fact">Cavab <span class="muted">(doldursan, fakt təkrar üçün karta çevrilir)</span>
         <input name="answer" type="text" autocomplete="off">
+      </label>
+      <label data-only="fact">Təkrar sualı <span class="muted">(istəyə bağlı: təkrarda mətnin yerinə bu soruşulur, mətn cavabla birgə açılır)</span>
+        <textarea name="prompt" rows="2" placeholder="Məs.: Hardinin hansı romanından «kliffhenqer» sözü yaranıb?"></textarea>
       </label>
       <div class="row">
         <label>Mənbə <span class="muted" data-only="quote">(kitab, məqalə)</span>
@@ -181,6 +190,13 @@
         </label>
       </div>
       <label class="check"><input name="star" type="checkbox"> ★ Vacib (ulduzlu)</label>
+      <label class="vis-field" data-vis hidden>Kim görə bilər
+        <select name="visibility">
+          <option value="private">🔒 Yalnız mən</option>
+          <option value="friends">👥 Yalnız dostlar</option>
+          <option value="public">🌍 Hamı</option>
+        </select>
+      </label>
       <label class="check" data-only="quote"><input name="used" type="checkbox"> Bu material sualda istifadə olunub</label>
       <div id="related" class="related" hidden><b>Əlaqəli qeydlər</b><div id="related-list"></div></div>
       <menu>
@@ -226,12 +242,19 @@
             <option value="idea">İdeya</option>
             <option value="work">İşlənir</option>
             <option value="ready">Hazır</option>
-            <option value="played">Oynanılıb</option>
+            <option value="played">Oynanıb</option>
           </select>
         </label>
         <label>Harada oynanılıb <input name="venue" type="text" autocomplete="off" placeholder="turnir, tarix"></label>
       </div>
       <label class="check"><input name="star" type="checkbox"> ★ Vacib (ulduzlu)</label>
+      <label class="vis-field" data-vis hidden>Kim görə bilər
+        <select name="visibility">
+          <option value="private">🔒 Yalnız mən</option>
+          <option value="friends">👥 Yalnız dostlar</option>
+          <option value="public">🌍 Hamı</option>
+        </select>
+      </label>
       <div id="q-related" class="related" hidden><b>Əlaqəli qeydlər</b><div id="q-related-list"></div></div>
       <menu>
         <button type="button" id="btn-q-delete" class="danger" hidden>Sil</button>
@@ -299,7 +322,7 @@
   <dialog id="tag-dialog">
     <form>
       <h2>Teqlər</h2>
-      <p class="muted">Adı dəyişmək üçün üstünə yazın. Mövcud bir teqin adını yazsanız, ikisi birləşəcək.</p>
+      <p class="muted">Adı dəyişmək üçün üstünə yaz. Mövcud bir teqin adını yazsan, ikisi birləşəcək.</p>
       <div id="tag-rows"></div>
       <menu><span class="spacer"></span><button type="button" id="btn-tags-close" class="primary">Hazır</button></menu>
     </form>
@@ -318,6 +341,11 @@
       <ul class="list" id="view-body"></ul>
       <div class="view-actions">
         <button type="button" id="view-star" class="chip"></button>
+        <select id="view-vis" class="chip" data-vis hidden aria-label="Kim görə bilər" title="Kim görə bilər">
+          <option value="private">🔒 Yalnız mən</option>
+          <option value="friends">👥 Dostlar</option>
+          <option value="public">🌍 Hamı</option>
+        </select>
         <label class="filebtn chip" id="view-img-label">🖼 Şəkil əlavə et
           <input type="file" id="view-img" accept="image/*" multiple hidden>
         </label>
@@ -367,7 +395,7 @@
       <button type="button" id="rd-zoom-in" aria-label="Böyüt">+</button>
       <button type="button" id="rd-ocr" title="Bu səhifəni şəkil kimi oxu (skan olunmuş kitablar üçün)">🔤</button>
     </div>
-    <p id="rd-hint" class="rd-hint" hidden>Bu səhifədə seçilə bilən mətn yoxdur (skan). <b>🔤</b> düyməsi ilə mətnə çevirin.</p>
+    <p id="rd-hint" class="rd-hint" hidden>Bu səhifədə seçilə bilən mətn yoxdur (skan). <b>🔤</b> düyməsi ilə mətnə çevir.</p>
     <div id="rd-scroll">
       <p id="rd-msg" class="rd-msg" hidden></p>
       <label id="rd-attach" class="filebtn primary-file rd-attach" hidden>PDF faylını seç
@@ -394,18 +422,22 @@
       <button type="button" id="pick-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
     </div>
     <div class="pick-tools">
-      <button type="button" class="chip" id="pick-send-drop">📤 Qalmasınları göndər</button>
-      <button type="button" class="chip" id="pick-all-keep">✓ Hamısı qalsın</button>
-      <button type="button" class="chip" id="pick-all-clear">Sıfırla</button>
       <button type="button" class="chip" id="pick-only-open">Yalnız seçilməyənlər</button>
+      <button type="button" class="chip" id="pick-all-keep">✓ Hamısı qalsın</button>
+      <button type="button" class="chip" id="pick-refresh" hidden>↻ Mövcud kartları yenilə</button>
+      <button type="button" class="chip" id="pick-send-drop" hidden>📤 Rədd edilənləri göndər</button>
+      <button type="button" class="chip danger" id="pick-all-clear">Sıfırla</button>
     </div>
     <div class="view-main" id="pick-list"></div>
     <div class="pick-why-sheet" id="pick-why-sheet" hidden>
       <b>Niyə qalmasın?</b>
       <span id="pick-why-title" class="muted"></span>
-      <textarea id="pick-why-text" rows="3" placeholder="Səbəbi yaz (istəyə görə)"></textarea>
+      <div class="why-chips" id="pick-why-chips"></div>
+      <textarea id="pick-why-text" rows="2" placeholder="Və ya öz sözlərinlə (istəyə görə)"></textarea>
       <div class="row-btns">
-        <button type="button" id="pick-why-skip">Səbəbsiz keç</button>
+        <button type="button" id="pick-why-undo">↶ Geri al</button>
+        <span class="spacer"></span>
+        <button type="button" id="pick-why-skip">Səbəbsiz</button>
         <button type="button" class="primary" id="pick-why-save">Yadda saxla</button>
       </div>
     </div>
@@ -419,7 +451,7 @@
   <!-- Friends' notes (read-only, from their own repos) -->
   <dialog id="friends-dialog">
     <div class="view-head pick-head">
-      <div class="pick-title"><b>Dostların qeydləri</b><span id="friends-stat" class="muted"></span></div>
+      <div class="pick-title"><b>🔑 GitHub ilə dostlar</b><span id="friends-stat" class="muted"></span></div>
       <span class="spacer"></span>
       <button type="button" id="friends-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə">↻</button>
       <button type="button" id="friends-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
@@ -449,22 +481,74 @@
         <div class="muted friends-howto">
           <p><b>Dost nə etməlidir:</b></p>
           <ol>
-            <li>Bu saytı açsın, öz GitHub hesabında <b>private</b> repo (məs. <code>yaddas-data</code>) yaradıb Ayarlardan qoşsun. Onun qeydləri onun öz reposunda olacaq, sizinkilərlə qarışmayacaq.</li>
+            <li>Bu saytı açsın, öz GitHub hesabında <b>private</b> repo (məs. <code>yaddas-data</code>) yaradıb Ayarlardan qoşsun. Onun qeydləri onun öz reposunda olacaq, səninkilərlə qarışmayacaq.</li>
             <li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token: yalnız həmin repo, <b>Contents: Read-only</b>.</li>
-            <li>Repo adını və bu yeni tokeni sizə göndərsin. (Bu token ilə yalnız oxumaq olar, heç nəyi dəyişmək olmaz. İstəsə istənilən vaxt silə bilər.)</li>
+            <li>Repo adını və bu yeni tokeni sənə göndərsin. (Bu token ilə yalnız oxumaq olar, heç nəyi dəyişmək olmaz. İstəsə istənilən vaxt silə bilər.)</li>
           </ol>
-          <p>Siz də öz qeydlərinizi dosta göstərmək istəsəniz, eyni qaydada özünüz üçün yalnız oxumaq icazəli ikinci token yaradıb ona göndərin. Sinxronizasiya üçün istifadə etdiyiniz tokeni heç kimə verməyin.</p>
+          <p>Sən də öz qeydlərini dosta göstərmək istəsən, eyni qaydada özün üçün yalnız oxumaq icazəli ikinci token yaradıb ona göndər. Diqqət: bu token reponun hamısını, “🔒 Yalnız mən” qeydləri də daxil, oxumağa imkan verir. Sinxronizasiya üçün istifadə etdiyin tokeni heç kimə vermə.</p>
         </div>
       </details>
     </div>
   </dialog>
 
+  <!-- Shared records of friends and everyone (stage 5) -->
+  <dialog id="feed-dialog">
+    <div class="view-head pick-head">
+      <div class="pick-title"><b>🌐 Lent</b></div>
+      <span class="spacer"></span>
+      <button type="button" id="feed-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə">↻</button>
+      <button type="button" id="feed-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
+    </div>
+    <div class="pick-tools feed-tools">
+      <div class="seg" role="group" aria-label="Kimin paylaşdıqları">
+        <button type="button" data-fscope="friends">🤝 Dostlarım</button>
+        <button type="button" data-fscope="public">🌍 Hamı</button>
+      </div>
+    </div>
+    <div class="pick-tools" role="group" aria-label="Növ">
+      <button type="button" class="chip" data-ftype2="all">Hər növ</button>
+      <button type="button" class="chip" data-ftype2="fact">Faktlar</button>
+      <button type="button" class="chip" data-ftype2="quote">Materiallar</button>
+      <button type="button" class="chip" data-ftype2="question">Suallar</button>
+    </div>
+    <div class="view-main" id="feed-main">
+      <input type="search" id="feed-q" placeholder="Lentdə axtar…" autocomplete="off">
+      <p id="feed-msg" class="msg" role="status"></p>
+      <div id="feed-list" class="feed-list"></div>
+      <button type="button" id="feed-more" hidden>Daha çox</button>
+    </div>
+  </dialog>
+
+  <!-- Friends with an online account (stage 4) -->
+  <dialog id="social-dialog">
+    <div class="view-head pick-head">
+      <div class="pick-title"><b>🤝 Dostlar</b></div>
+      <span class="spacer"></span>
+      <button type="button" id="social-refresh" class="icon-btn" aria-label="Yenilə" title="Yenilə">↻</button>
+      <button type="button" id="social-close" class="icon-btn" aria-label="Bağla" title="Bağla">✕</button>
+    </div>
+    <div class="view-main social-main">
+      <label class="social-search">İstifadəçi adı ilə axtar
+        <input type="search" id="social-q" placeholder="məs. aysel" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
+      </label>
+      <div id="social-results" class="social-list"></div>
+      <p id="social-msg" class="msg" role="status"></p>
+      <section id="social-in-box" hidden><h3 class="set-h">Gələn sorğular</h3><div id="social-in" class="social-list"></div></section>
+      <section id="social-out-box" hidden><h3 class="set-h">Göndərdiyin sorğular</h3><div id="social-out" class="social-list"></div></section>
+      <section><h3 class="set-h">Dostların <span id="social-count" class="muted"></span></h3>
+        <div id="social-friends" class="social-list"></div>
+        <p id="social-empty" class="muted" hidden>Hələ dostun yoxdur. Yuxarıda istifadəçi adı ilə axtar və sorğu göndər.</p>
+      </section>
+      <p class="muted small-note social-old"><button type="button" id="social-old" class="link">🔑 GitHub ilə dostlar (köhnə üsul) →</button></p>
+    </div>
+  </dialog>
+
   <dialog id="sync-dialog">
     <form id="sync-form">
-      <h2>Ayarlar</h2>
+      <h2 tabindex="-1" autofocus>Ayarlar</h2>
       <h3 class="set-h">Sinxronizasiya</h3>
-      <p class="muted">Qeydlər və şəkillər sizin <b>private</b> GitHub reponuzda saxlanılır.
-        Telefon və kompüterdə eyni repo və token yazın, hər ikisində eyni qeydlər görünəcək.</p>
+      <p class="muted">Qeydlər və şəkillər sənin <b>private</b> GitHub reponda saxlanılır.
+        Telefon və kompüterdə eyni repo və token yaz, hər ikisində eyni qeydlər görünəcək.</p>
       <label>Məlumat reposu
         <input name="repo" type="text" placeholder="istifadəçi/yaddas-data" autocomplete="off" autocapitalize="off" spellcheck="false" required>
       </label>
@@ -481,7 +565,7 @@
       <h3 class="set-h">Yedək</h3>
       <p class="muted" id="storage-note"></p>
       <div class="set-row">
-        <button type="button" id="btn-export">Yedəklə (JSON yüklə)</button>
+        <button type="button" id="btn-export">Yedəyi endir (JSON)</button>
         <label class="filebtn">Yedəkdən bərpa et
           <input type="file" id="file-import" accept="application/json,.json" hidden>
         </label>
@@ -493,6 +577,69 @@
     </form>
   </dialog>
 
+  <!-- Online account (Supabase) -->
+  <dialog id="account-dialog">
+    <form id="account-form" novalidate>
+      <h2 id="acc-title">Hesab</h2>
+      <div data-acc="off">
+        <p><b>Onlayn hesab hələ qoşulmayıb.</b></p>
+        <p class="muted">Tezliklə burada hesab açıb qeydlərini bütün cihazlarda saxlaya və dostlarla paylaşa biləcəksən.
+          İndilik qeydlər bu cihazda (və GitHub sinxronu qoşulubsa, orada) qalır.</p>
+      </div>
+      <div class="seg" data-acc="signin signup">
+        <button type="button" data-mode="signin">Giriş</button>
+        <button type="button" data-mode="signup">Qeydiyyat</button>
+      </div>
+      <p class="muted" data-acc="reset">E-poçtunu yaz: parolu yeniləmək üçün link göndərəcəyik.</p>
+      <p class="muted" data-acc="newpass">Yeni parolu yaz.</p>
+      <label data-acc="signup">İstifadəçi adı
+        <input name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="məs. aysel_m">
+        <span class="muted small-note">3–20 simvol: kiçik latın hərfləri, rəqəm və _</span>
+      </label>
+      <label data-acc="signin signup reset">E-poçt
+        <input name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
+      </label>
+      <label data-acc="signin signup newpass">Parol
+        <input name="password" type="password" autocomplete="current-password" minlength="6">
+      </label>
+      <p data-acc="signin"><button type="button" id="acc-forgot" class="link">Parolu unutmusan?</button></p>
+      <p data-acc="reset"><button type="button" id="acc-back" class="link">← Girişə qayıt</button></p>
+      <div data-acc="me" class="acc-me">
+        <div id="acc-card"></div>
+        <p id="acc-name-note" class="hint"></p>
+        <details id="acc-edit">
+          <summary>Profili redaktə et</summary>
+          <div class="acc-edit">
+            <div class="acc-avatar-row">
+              <label class="filebtn small"><span id="acc-avatar-label">🖼 Şəkil seç</span><input type="file" id="acc-avatar-input" accept="image/*" hidden></label>
+              <button type="button" id="acc-avatar-del" class="small" hidden>Şəkli sil</button>
+            </div>
+            <label>İstifadəçi adı
+              <input id="acc-new-username" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
+              <span id="acc-uname-hint" class="muted small-note">3–20 simvol: kiçik latın hərfləri, rəqəm və _</span>
+            </label>
+            <label>Görünən ad
+              <input id="acc-display" type="text" maxlength="50" placeholder="məs. Aysel Məmmədova">
+              <span class="muted small-note">Başqalarına istifadəçi adının yanında görünür. Boş qala bilər.</span>
+            </label>
+            <button type="button" id="acc-save-profile" class="primary">Profili yadda saxla</button>
+          </div>
+        </details>
+        <p><span class="muted">E-poçt:</span> <span id="acc-email"></span></p>
+        <button type="button" id="acc-move" hidden></button>
+      </div>
+      <p id="acc-msg" class="msg" role="status"></p>
+      <menu>
+        <button type="button" id="acc-signout" class="danger" data-acc="me">Çıxış</button>
+        <span class="spacer"></span>
+        <button type="button" id="acc-close">Bağla</button>
+        <button type="submit" id="acc-submit" class="primary" data-acc="signin signup reset newpass">Daxil ol</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="store.js"></script>
   <script src="app.js"></script>
   <script src="images.js"></script>
   <script src="sync.js"></script>
@@ -504,6 +651,11 @@
   <script src="pack.js"></script>
   <script src="friends.js"></script>
   <script src="books.js"></script>
+  <script src="account.js"></script>
+  <script src="cloud.js"></script>
+  <script src="profile.js"></script>
+  <script src="social.js"></script>
+  <script src="feed.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
