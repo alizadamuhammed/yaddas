@@ -335,7 +335,7 @@ async function device(browser, srv, supa, { github } = {}) {
   });
   await page.route('**/config.js', async route => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, body: (await res.text()).replace("SUPABASE_ANON_KEY = ''", "SUPABASE_ANON_KEY = 'test-anon-key'") });
+    await route.fulfill({ response: res, body: (await res.text()).replace(/SUPABASE_ANON_KEY = '[^']*'/, "SUPABASE_ANON_KEY = 'test-anon-key'") });
   });
   await page.route(SUPA + '/**', supa.handler);
   if (github) await page.route('https://api.github.com/**', github.handler);

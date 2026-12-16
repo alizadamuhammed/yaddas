@@ -21,7 +21,7 @@ async function open({ key = 'test-anon-key', supa = fakeSupabase(), sw = 'block'
   page.on('request', r => { if (r.url().includes('vendor/supabase.js')) libRequests.push(r.url()); });
   await page.route('**/config.js', async route => {
     const res = await route.fetch();
-    const body = (await res.text()).replace("SUPABASE_ANON_KEY = ''", `SUPABASE_ANON_KEY = '${key}'`);
+    const body = (await res.text()).replace(/SUPABASE_ANON_KEY = '[^']*'/, `SUPABASE_ANON_KEY = '${key}'`);
     await route.fulfill({ response: res, body });
   });
   await page.route(SUPA + '/**', supa.handler);
@@ -233,7 +233,7 @@ test('emaildəki parol bərpası linki: yeni parol pəncərəsi açılır və pa
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/config.js', async route => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, body: (await res.text()).replace("SUPABASE_ANON_KEY = ''", "SUPABASE_ANON_KEY = 'k'") });
+    await route.fulfill({ response: res, body: (await res.text()).replace(/SUPABASE_ANON_KEY = '[^']*'/, "SUPABASE_ANON_KEY = 'k'") });
   });
   await page.route(SUPA + '/**', supa.handler);
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -289,7 +289,7 @@ test('emaildəki linkin vaxtı bitib: izah göstərilir, ünvan təmizlənir', a
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/config.js', async route => {
     const res = await route.fetch();
-    await route.fulfill({ response: res, body: (await res.text()).replace("SUPABASE_ANON_KEY = ''", "SUPABASE_ANON_KEY = 'k'") });
+    await route.fulfill({ response: res, body: (await res.text()).replace(/SUPABASE_ANON_KEY = '[^']*'/, "SUPABASE_ANON_KEY = 'k'") });
   });
   await page.route(SUPA + '/**', supa.handler);
   await page.goto(`${srv.base}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`);

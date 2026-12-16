@@ -3,4 +3,4 @@
 // access is controlled by Row Level Security in the database, not by this key.
 // Empty key: online features stay off and the app works as before.
 const SUPABASE_URL = 'https://lqugnykkxpnsjvcyzfdx.supabase.co';
-const SUPABASE_ANON_KEY = '';
+const SUPABASE_ANON_KEY = 'sb_publishable_1sPskCqcb5FjZF7cFvwqYQ_BZnDA8Te';
