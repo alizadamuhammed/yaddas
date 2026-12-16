@@ -3,7 +3,7 @@
 # Usage: supabase/test/run.sh   (needs /usr/lib/postgresql/16/bin; runs as the postgres user if root)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-BIN=/usr/lib/postgresql/16/bin
+BIN="${PG_BIN:-/usr/lib/postgresql/16/bin}"   # PG_BIN: another version's bin folder
 DIR="$(mktemp -d)"
 PORT=54329
 RUN=(); [ "$(id -u)" = 0 ] && { chown postgres "$DIR"; RUN=(runuser -u postgres --); }
@@ -30,6 +30,8 @@ echo "== Paylaşma testləri"; "${PSQL[@]}" -f "$HERE/60_sharing_test.sql"
 echo "== 006_hardening.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../006_hardening.sql"; "${PSQL[@]}" -f "$HERE/../006_hardening.sql"
 echo "== Bərkitmə testləri (006)"; "${PSQL[@]}" -f "$HERE/70_hardening_test.sql"
 echo "== Eyni anda 10 yazı (kvota 5)"; "$HERE/75_quota_race.sh" "${PSQL[@]}"
+echo "== 007_sends.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../007_sends.sql"; "${PSQL[@]}" -f "$HERE/../007_sends.sql"
+echo "== Göndərmə testləri (007)"; "${PSQL[@]}" -f "$HERE/80_sends_test.sql"
 echo "== 006-dan sonra 002, 003, 005 özləri dayanır (sızma qayıtmır)"
 for f in 002_storage.sql 003_profiles.sql 005_sharing.sql; do
   if "${PSQL[@]}" -f "$HERE/../$f" >/dev/null 2>&1; then echo "YIXILDI: $f 006-dan sonra işlədi"; exit 1; fi
