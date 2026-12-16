@@ -41,6 +41,7 @@ bash supabase/test/run.sh
 - `docs/gece-plani.md`: mərhələlər.
 - `docs/muzakire.md`: qəbul olunmuş qərarlar (SRS birləşməsi, `maskAnswer` qaydaları, "moved" modeli və s.).
 - `docs/seher-xulase.md`: quraşdırma addımları və risklər.
+- `docs/sessiya-tarixcesi.md`: bulud sessiyasında görülən işlər, hazırkı vəziyyət və gözləyən işlər. **Yeni sessiyada bunu oxu.**
 
 ## Kart qaydaları (paket hazırlayanda)
 - Bir kartda bir fakt. Bir mövzuya ən çox 2 kart.
