@@ -109,7 +109,7 @@ const AUTH_ERRORS = {
   email_not_confirmed: 'E-poçt hələ təsdiqlənməyib. Poçtundakı təsdiq linkinə bas (spam qovluğuna da bax), sonra yenidən daxil ol.',
   user_already_exists: 'Bu e-poçt ilə artıq hesab var. “Giriş”ə keç və ya parolu bərpa et.',
   email_exists: 'Bu e-poçt ilə artıq hesab var. “Giriş”ə keç və ya parolu bərpa et.',
-  weak_password: 'Parol çox zəifdir: ən azı 6 simvol olsun, hərf və rəqəm qarışıq olsa daha yaxşıdır.',
+  weak_password: 'Parol çox zəifdir: ən azı 8 simvol olsun, hərf və rəqəm qarışıq olsa daha yaxşıdır.',
   same_password: 'Yeni parol köhnəsi ilə eynidir.',
   email_address_invalid: 'Bu e-poçt ünvanı qəbul olunmadı. Düzgün yazıldığını yoxla.',
   validation_failed: 'Məlumat düzgün deyil. E-poçtu və parolu yoxla.',
@@ -207,7 +207,7 @@ accForm.addEventListener('submit', async e => {
   const username = accForm.username.value.trim().toLowerCase();
   if (accMode !== 'newpass' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { accMsg('E-poçt ünvanını düzgün yaz.'); return; }
   if (accMode === 'signup' && !USERNAME_RE.test(username)) { accMsg('İstifadəçi adı 3–20 simvol olmalıdır: kiçik latın hərfləri, rəqəm və _.'); return; }
-  if (accMode !== 'reset' && password.length < 6) { accMsg('Parol ən azı 6 simvol olmalıdır.'); return; }
+  if (accMode !== 'reset' && password.length < 8) { accMsg('Parol ən azı 8 simvol olmalıdır.'); return; }
 
   const btn = $('#acc-submit');
   btn.disabled = true;

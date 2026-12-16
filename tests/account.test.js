@@ -65,7 +65,7 @@ test('qeydiyyat (email təsdiqi olmadan): daxil olur, başlıqda ad, sessiya Ind
   const { ctx, page, errors, supa } = await open();
   await openAccount(page);
   await page.click('#account-form [data-mode=signup]');
-  await fill(page, { username: 'Aysel_M', email: 'a@example.com', password: 'secret1' });
+  await fill(page, { username: 'Aysel_M', email: 'a@example.com', password: 'secret1xy' });
   await page.locator('#btn-account').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#btn-account').textContent(), '👤 aysel_m');
   const call = supa.state.calls.find(c => c.path.startsWith('/auth/v1/signup'));
@@ -85,11 +85,11 @@ test('qeydiyyat (email təsdiqi tələb olunur): izah, sonra təsdiqsiz giriş x
   const { ctx, page, errors } = await open({ supa: fakeSupabase({ confirmEmails: true }) });
   await openAccount(page);
   await page.click('#account-form [data-mode=signup]');
-  await fill(page, { username: 'orxan', email: 'o@example.com', password: 'secret1' });
+  await fill(page, { username: 'orxan', email: 'o@example.com', password: 'secret1xy' });
   await assert.doesNotReject(msg(page).filter({ hasText: 'Təsdiq məktubu o@example.com' }).waitFor());
   assert.equal(await page.locator('#acc-title').textContent(), 'Hesaba giriş');
   assert.equal(await page.locator('#btn-account').isVisible(), false);
-  await fill(page, { password: 'secret1' });
+  await fill(page, { password: 'secret1xy' });
   await assert.doesNotReject(msg(page).filter({ hasText: 'E-poçt hələ təsdiqlənməyib' }).waitFor());
   assert.deepEqual(errors.filter(e => !e.includes('400')), []);
   await ctx.close();
@@ -97,11 +97,11 @@ test('qeydiyyat (email təsdiqi tələb olunur): izah, sonra təsdiqsiz giriş x
 
 test('mövcud email ilə qeydiyyat: "artıq hesab var" (hər iki server rejimində)', async () => {
   for (const confirmEmails of [false, true]) {
-    const supa = fakeSupabase({ confirmEmails, users: { 'x@example.com': { id: crypto.randomUUID(), password: 'secret1', confirmed: true, username: 'x_user' } } });
+    const supa = fakeSupabase({ confirmEmails, users: { 'x@example.com': { id: crypto.randomUUID(), password: 'secret1xy', confirmed: true, username: 'x_user' } } });
     const { ctx, page } = await open({ supa });
     await openAccount(page);
     await page.click('#account-form [data-mode=signup]');
-    await fill(page, { username: 'yeni_ad', email: 'x@example.com', password: 'secret2' });
+    await fill(page, { username: 'yeni_ad', email: 'x@example.com', password: 'secret2xy' });
     await assert.doesNotReject(msg(page).filter({ hasText: 'Bu e-poçt ilə artıq hesab var' }).waitFor(), 'confirmEmails=' + confirmEmails);
     await ctx.close();
   }
@@ -137,10 +137,10 @@ test('giriş: yanlış parol, düzgün parol, səhifə yenilənəndə qalır, ç
 });
 
 test('çıxış server əlçatmaz olanda da bu cihazda sessiyanı silir', async () => {
-  const supa = fakeSupabase({ users: { 'c@example.com': { id: crypto.randomUUID(), password: 'secret1', confirmed: true, username: 'cavid' } } });
+  const supa = fakeSupabase({ users: { 'c@example.com': { id: crypto.randomUUID(), password: 'secret1xy', confirmed: true, username: 'cavid' } } });
   const { ctx, page } = await open({ supa });
   await openAccount(page);
-  await fill(page, { email: 'c@example.com', password: 'secret1' });
+  await fill(page, { email: 'c@example.com', password: 'secret1xy' });
   await page.locator('#btn-account').waitFor({ state: 'visible' });
   supa.state.offline = true;
   // The dialog stays open in "me" mode after signing in.
@@ -172,18 +172,18 @@ test('forma yoxlamaları və internet xətası', async () => {
   const supa = fakeSupabase();
   const { ctx, page } = await open({ supa });
   await openAccount(page);
-  await fill(page, { email: 'not-an-email', password: 'secret1' });
+  await fill(page, { email: 'not-an-email', password: 'secret1xy' });
   assert.equal(await msg(page).textContent(), 'E-poçt ünvanını düzgün yaz.');
   await fill(page, { email: 'a@example.com', password: '123' });
-  assert.equal(await msg(page).textContent(), 'Parol ən azı 6 simvol olmalıdır.');
+  assert.equal(await msg(page).textContent(), 'Parol ən azı 8 simvol olmalıdır.');
   await page.click('#account-form [data-mode=signup]');
-  await fill(page, { username: 'ab', email: 'a@example.com', password: 'secret1' });
+  await fill(page, { username: 'ab', email: 'a@example.com', password: 'secret1xy' });
   assert.match(await msg(page).textContent(), /İstifadəçi adı 3–20 simvol/);
-  await fill(page, { username: 'ad-soyad', email: 'a@example.com', password: 'secret1' });
+  await fill(page, { username: 'ad-soyad', email: 'a@example.com', password: 'secret1xy' });
   assert.match(await msg(page).textContent(), /İstifadəçi adı 3–20 simvol/);
   assert.equal(supa.state.calls.filter(c => c.path.startsWith('/auth/v1/signup')).length, 0);
   supa.state.offline = true;
-  await fill(page, { username: 'ad_soyad', email: 'a@example.com', password: 'secret1' });
+  await fill(page, { username: 'ad_soyad', email: 'a@example.com', password: 'secret1xy' });
   await assert.doesNotReject(msg(page).filter({ hasText: 'İnternet bağlantısı yoxdur' }).waitFor({ timeout: 20000 }));
   await ctx.close();
 });
@@ -251,11 +251,11 @@ test('emaildəki parol bərpası linki: yeni parol pəncərəsi açılır və pa
 });
 
 test('profil gec gəlir: ad dərhal metadata-dan, gec gələn profil çıxışdan sonra geri qayıtmır', async () => {
-  const supa = fakeSupabase({ users: { 'd@example.com': { id: crypto.randomUUID(), password: 'secret1', confirmed: true, username: 'dilan' } } });
+  const supa = fakeSupabase({ users: { 'd@example.com': { id: crypto.randomUUID(), password: 'secret1xy', confirmed: true, username: 'dilan' } } });
   supa.state.profileDelay = 1500;
   const { ctx, page, errors } = await open({ supa });
   await openAccount(page);
-  await fill(page, { email: 'd@example.com', password: 'secret1' });
+  await fill(page, { email: 'd@example.com', password: 'secret1xy' });
   await page.locator('#btn-account').waitFor({ state: 'visible', timeout: 1000 });
   assert.equal(await page.locator('#acc-card .pc-user').textContent(), '@dilan', 'filled before the profile arrives');
   await page.click('#acc-signout');
@@ -268,10 +268,10 @@ test('profil gec gəlir: ad dərhal metadata-dan, gec gələn profil çıxışda
 });
 
 test('istənilən ad tutulmuşdusa: real ad göstərilir və izah olunur', async () => {
-  const supa = fakeSupabase({ users: { 'e@example.com': { id: crypto.randomUUID(), password: 'secret1', confirmed: true, username: 'elvin', profileName: 'e482913' } } });
+  const supa = fakeSupabase({ users: { 'e@example.com': { id: crypto.randomUUID(), password: 'secret1xy', confirmed: true, username: 'elvin', profileName: 'e482913' } } });
   const { ctx, page } = await open({ supa });
   await openAccount(page);
-  await fill(page, { email: 'e@example.com', password: 'secret1' });
+  await fill(page, { email: 'e@example.com', password: 'secret1xy' });
   await page.locator('#btn-account', { hasText: 'e482913' }).waitFor();
   await assert.doesNotReject(page.locator('#acc-name-note', { hasText: '“elvin” adı artıq tutulmuşdu' }).waitFor());
   // Offline later: the last real name is shown, not the one asked for.
