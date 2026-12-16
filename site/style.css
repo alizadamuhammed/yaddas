@@ -252,6 +252,7 @@ mark { background: #ffe58a; color: inherit; border-radius: 2px; }
 
 .muted { color: var(--muted); font-size: .9rem; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+.list-more { display: block; margin: 14px auto 4px; }
 .hint { font-size: .82rem; color: var(--muted); }
 code { background: var(--accent-soft); padding: 0 4px; border-radius: 4px; font-size: .9em; }
 

@@ -39,12 +39,15 @@ test('əlavə et, redaktə et, axtar, təkrar et; tanımadığı tip hər addım
   assert.match(await page.locator('#list').textContent(), /Bakı Xəzər dənizinin/);
 
   // Search folds Azerbaijani letters: "seher" finds "şəhər".
+  // Search waits for a pause in typing (debounce), so wait for the list to settle.
+  const listCount = n => page.waitForFunction(n => document.querySelectorAll('#list > li').length === n, n);
   await page.fill('#search', 'seher');
-  assert.equal(await page.locator('#list > li').count(), 1);
+  await listCount(1);
   assert.match(await page.locator('#list').textContent(), /paytaxtı/);
   await page.fill('#search', 'baki');
-  assert.equal(await page.locator('#list > li').count(), 2, 'tanımadığı tip axtarışda çıxmır');
+  await listCount(2);   // the unknown kind never shows up in search
   await page.fill('#search', '');
+  await listCount(2);
 
   // Review: one card, "Bilmirdim" puts it into the learn list.
   await page.click('.nav-btn[data-type="review"]');

@@ -157,7 +157,7 @@ function renderQuestion(it, words = [], { inDialog = false } = {}) {
   li.append(el('button', {
     type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
-    onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
+    onclick: e => { e.stopPropagation(); toggleStar(it); if (inDialog) showRandom(it); },
   }));
   const status = it.status || 'idea';
   li.append(el('div', { className: 'q-head' },

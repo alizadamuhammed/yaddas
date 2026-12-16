@@ -68,7 +68,19 @@ let items = loadLocal();
 // Records the app shows and edits. Kinds it does not know (made by a newer version or
 // by yaddas-online) stay in `items`, are saved and synced as they are, but never shown.
 const live = () => items.filter(i => !i.deleted && TYPES.includes(i.type));
-const byId = id => items.find(i => i.id === id);
+// Look-up by id through a Map, rebuilt only when `items` is replaced (sync, import) or grows
+// (a new record). A record keeps its id for life, deletion keeps a tombstone, so nothing else
+// can make the index stale. With duplicate ids the first one wins, as items.find did.
+let idIndex = new Map(), idIndexOf = null, idIndexLen = -1;
+function byId(id) {
+  if (idIndexOf !== items || idIndexLen !== items.length) {
+    idIndex = new Map();
+    for (const i of items) if (!idIndex.has(i.id)) idIndex.set(i.id, i);
+    idIndexOf = items;
+    idIndexLen = items.length;
+  }
+  return idIndex.get(id);
+}
 
 // Any local change: save, redraw, and schedule a sync.
 function changed() {
@@ -260,7 +272,18 @@ const answerShown = it => state.showAnswers || revealed.has(it.id) || searchWord
 const $ = sel => document.querySelector(sel);
 
 // ---------- Filtering ----------
+// The folded search text of a record is kept until the record changes (`updated` or `text`
+// differ) or is replaced by another object (sync, import): typing in search no longer
+// folds 5000 records on every letter.
+const hayCache = new WeakMap();
 function haystack(it) {
+  const c = hayCache.get(it);
+  if (c && c.u === it.updated && c.t === it.text) return c.s;
+  const s = buildHaystack(it);
+  hayCache.set(it, { u: it.updated, t: it.text, s });
+  return s;
+}
+function buildHaystack(it) {
   const parts = [it.text, it.answer, it.source, it.author, it.page, it.note, it.link, (it.tags || []).join(' ')];
   if (it.type === 'question') parts.push(it.accept, it.reject, it.comment, it.sources, it.theme, it.venue,
     ...(it.rows || []).flatMap(r => [r.q, r.a]));
@@ -370,6 +393,7 @@ function render() {
 
   const empty = $('#empty');
   if (state.view === 'sources') {
+    moreBtn.hidden = true;
     $('#result-info').textContent = '';
     const n = renderSources();
     empty.hidden = n > 0;
@@ -379,7 +403,14 @@ function render() {
 
   const words = searchWords();
   const rows = filtered();
-  $('#list').replaceChildren(...rows.map(it => renderItem(it, words)));
+  // Draw the list in parts: the first PAGE rows, the rest on "Daha çox" or when scrolled near the end.
+  // A new search, filter, sort or page starts again from the first part; a redraw after a change keeps what was open.
+  const key = [state.type, state.query, [...state.tags].join(','), state.source, state.star, state.used, state.qtype, state.qstatus, state.sort].join('|');
+  if (key !== listKey) { listKey = key; listLimit = PAGE; }
+  listRows = rows;
+  listWords = words;
+  $('#list').replaceChildren(...rows.slice(0, listLimit).map(it => renderItem(it, words)));
+  updateMore();
 
   const total = all.filter(i => i.type === state.type).length;
   const filtering = words.length || state.tags.size || state.source || state.star || (state.type === 'quote' && state.used !== 'all')
@@ -398,6 +429,50 @@ function render() {
     : 'Heç nə tapılmadı.';
 }
 
+// ---------- List in parts ----------
+const PAGE = 100;
+let listLimit = PAGE;   // rows drawn in #list
+let listKey = '';       // what the list shows (page, search, filters, sort); a new one starts from PAGE again
+let listRows = [];      // all rows of the last render, in order
+let listWords = [];
+const moreBtn = el('button', { type: 'button', id: 'list-more', className: 'list-more', hidden: true, onclick: () => showMore() });
+$('#list').after(moreBtn);
+
+function updateMore() {
+  const left = listRows.length - Math.min(listLimit, listRows.length);
+  moreBtn.hidden = left <= 0;
+  moreBtn.textContent = `Daha çox (${Math.min(left, PAGE)}) · göstərilir ${listLimit < listRows.length ? listLimit : listRows.length} / ${listRows.length}`;
+}
+
+// Append the next part without redrawing the rows already there.
+function showMore() {
+  const from = Math.min(listLimit, listRows.length);
+  if (from >= listRows.length) return;
+  listLimit = from + PAGE;
+  $('#list').append(...listRows.slice(from, listLimit).map(it => renderItem(it, listWords)));
+  updateMore();
+}
+
+// Load the next part by itself when the button comes near the screen.
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting) || moreBtn.hidden) return;
+    // The entry may be old (the list has grown since): check the button is really near.
+    if (moreBtn.getBoundingClientRect().top < innerHeight + 600) showMore();
+  }, { rootMargin: '0px 0px 600px 0px' }).observe(moreBtn);
+}
+
+// Star or unstar one record. In the list only its own row is redrawn; the whole page is
+// redrawn only where the star can change what is shown (star filter, "edited" order, other pages).
+function toggleStar(it) {
+  touch(it, { star: !it.star });
+  const row = document.querySelector(`#list > li[data-id="${CSS.escape(it.id)}"]`);
+  if (!row || state.star || state.sort === 'edited' || state.view !== 'list' || $('#browse').hidden) { changed(); return; }
+  saveLocal();
+  scheduleSync();
+  row.replaceWith(renderItem(it, searchWords()));
+}
+
 function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   if (it.type === 'question' && mode !== 'related') return renderQuestion(it, words, { inDialog });
   const li = el('li', { className: 'item ' + it.type, tabIndex: 0 });
@@ -408,7 +483,7 @@ function renderItem(it, words = [], { inDialog = false, mode = 'list' } = {}) {
   if (!inView) li.append(el('button', {
     type: 'button', className: 'star' + (it.star ? ' on' : ''), textContent: it.star ? '★' : '☆',
     title: it.star ? 'Ulduzu götür' : 'Ulduzla (vacib)',
-    onclick: e => { e.stopPropagation(); touch(it, { star: !it.star }); changed(); if (inDialog) showRandom(it); },
+    onclick: e => { e.stopPropagation(); toggleStar(it); if (inDialog) showRandom(it); },
   }));
   if (mode === 'related') li.append(el('span', { className: 'related-kind', textContent: TYPE_LABEL[it.type] }));
   // A fact with an answer reads like a card: the answer is the title, the fact under it.
@@ -740,7 +815,7 @@ function renderView() {
 $('#view-close').addEventListener('click', () => viewDialog.close());
 viewDialog.addEventListener('click', e => { if (e.target === viewDialog) viewDialog.close(); });  // tap outside
 $('#view-edit').addEventListener('click', () => { const it = byId(viewingId); viewDialog.close(); if (it) openEditor(it); });
-$('#view-star').addEventListener('click', () => { const it = byId(viewingId); if (!it) return; touch(it, { star: !it.star }); changed(); renderView(); });
+$('#view-star').addEventListener('click', () => { const it = byId(viewingId); if (!it) return; toggleStar(it); renderView(); });
 $('#view-img').addEventListener('change', async e => {
   const files = [...e.target.files];
   e.target.value = '';
@@ -765,11 +840,18 @@ function goToItem(it) {
   viewDialog.open && viewDialog.close();
   Object.assign(state, { type: it.type, source: null, star: false, view: 'list', query: '', used: 'all', qtype: 'all', qstatus: 'all' });
   state.tags.clear();
+  clearTimeout(searchTimer);
   $('#search').value = '';
   for (const id of ['filter-used', 'filter-qtype', 'filter-qstatus']) $('#' + id).value = 'all';
   revealed.add(it.id);
   render();
-  const li = document.querySelector(`#list li[data-id="${CSS.escape(it.id)}"]`);
+  const find = () => document.querySelector(`#list li[data-id="${CSS.escape(it.id)}"]`);
+  // The record may be further down than the part drawn: draw up to it.
+  if (!find()) {
+    const i = listRows.findIndex(r => r.id === it.id);
+    if (i >= 0) { listLimit = (Math.floor(i / PAGE) + 1) * PAGE; render(); }
+  }
+  const li = find();
   if (!li) return;
   // Wait a moment: closing the dialog moves focus back to the old card and would undo the scroll.
   setTimeout(() => {
@@ -950,7 +1032,16 @@ $('#btn-filter-clear').addEventListener('click', () => {
 for (const id of ['btn-sources', 'btn-random', 'btn-tags']) $('#' + id).addEventListener('click', () => filterSheet.open && filterSheet.close(), true);
 
 // ---------- Toolbar ----------
-$('#search').addEventListener('input', e => { state.query = e.target.value; render(); });
+// Search waits until typing pauses (150 ms), so a fast typist does not redraw on every letter.
+// Clearing the box and Enter apply at once.
+let searchTimer = 0;
+function applySearch() { clearTimeout(searchTimer); state.query = $('#search').value; render(); }
+$('#search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  if (!e.target.value) applySearch();
+  else searchTimer = setTimeout(applySearch, 150);
+});
+$('#search').addEventListener('keydown', e => { if (e.key === 'Enter') applySearch(); });
 $('#filter-used').addEventListener('change', e => { state.used = e.target.value; render(); });
 $('#filter-qtype').addEventListener('change', e => { state.qtype = e.target.value; render(); });
 $('#filter-qstatus').addEventListener('change', e => { state.qstatus = e.target.value; render(); });
