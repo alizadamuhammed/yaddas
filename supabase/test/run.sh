@@ -32,6 +32,8 @@ echo "== Bərkitmə testləri (006)"; "${PSQL[@]}" -f "$HERE/70_hardening_test.s
 echo "== Eyni anda 10 yazı (kvota 5)"; "$HERE/75_quota_race.sh" "${PSQL[@]}"
 echo "== 007_sends.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../007_sends.sql"; "${PSQL[@]}" -f "$HERE/../007_sends.sql"
 echo "== Göndərmə testləri (007)"; "${PSQL[@]}" -f "$HERE/80_sends_test.sql"
+echo "== 008_teams.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../008_teams.sql"; "${PSQL[@]}" -f "$HERE/../008_teams.sql"
+echo "== Komanda testləri (008)"; "${PSQL[@]}" -f "$HERE/90_teams_test.sql"
 echo "== 006-dan sonra 002, 003, 005 özləri dayanır (sızma qayıtmır)"
 for f in 002_storage.sql 003_profiles.sql 005_sharing.sql; do
   if "${PSQL[@]}" -f "$HERE/../$f" >/dev/null 2>&1; then echo "YIXILDI: $f 006-dan sonra işlədi"; exit 1; fi
