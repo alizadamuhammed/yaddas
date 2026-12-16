@@ -1,4 +1,4 @@
-name: GitHub Pages-ə deploy
+name: Köhnə ünvan (GitHub Pages) → yaddas.pages.dev
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./site
+          path: ./redirect
 
   # A separate job, so the uploaded artifact is registered before deploy looks for it.
   deploy:
