@@ -283,6 +283,8 @@ function fakeSupabase(opts = {}) {
       const uid = hit[1].id, q = url.searchParams, m = req.method();
       if (p === '/rest/v1/rpc/is_admin') return json(route, 200, state.admins.has(uid));
       const isMember = t => state.teamMembers.some(x => x.team_id === t && x.user_id === uid && x.status === 'active');
+      // 009: the admin reads every team (GET only; writing stays as for anyone else).
+      const reads = t => isMember(t) || (m === 'GET' && state.admins.has(uid));
       const isCaptain = t => state.teamMembers.some(x => x.team_id === t && x.user_id === uid && x.status === 'active' && x.role === 'captain');
       const keysOnly = (b, ok) => [].concat(b).every(r => Object.keys(r).every(k => ok.includes(k)));
       const denied = () => err(route, 403, '42501', 'new row violates row-level security policy');
@@ -332,10 +334,10 @@ function fakeSupabase(opts = {}) {
         }
       }
       if (p === '/rest/v1/teams' && m === 'GET') {
-        return json(route, 200, page(filterRows(state.teams.filter(t => state.teamMembers.some(x => x.team_id === t.id && x.user_id === uid)), q, ['id'])).map(pick));
+        return json(route, 200, page(filterRows(state.teams.filter(t => state.admins.has(uid) || state.teamMembers.some(x => x.team_id === t.id && x.user_id === uid)), q, ['id'])).map(pick));
       }
       if (p === '/rest/v1/team_members') {
-        const seen = () => filterRows(state.teamMembers.filter(x => x.user_id === uid || isMember(x.team_id)), q, ['team_id', 'user_id', 'status']);
+        const seen = () => filterRows(state.teamMembers.filter(x => x.user_id === uid || reads(x.team_id)), q, ['team_id', 'user_id', 'status']);
         if (m === 'GET') return json(route, 200, page(seen()).map(pick));
         if (m === 'POST') {
           if (!keysOnly(body, ['team_id', 'user_id'])) return noGrant();
@@ -362,7 +364,7 @@ function fakeSupabase(opts = {}) {
         }
       }
       if (p === '/rest/v1/team_items') {
-        const seen = () => gt(filterRows(state.teamItems.filter(r => isMember(r.team_id)), q, ['id', 'team_id', 'author', 'type', 'data->>text']), 'created_at');
+        const seen = () => gt(filterRows(state.teamItems.filter(r => reads(r.team_id)), q, ['id', 'team_id', 'author', 'type', 'data->>text']), 'created_at');
         if (m === 'GET') return json(route, 200, page(seen()).map(pick));
         if (m === 'POST') {
           if (!keysOnly(body, ['id', 'team_id', 'type', 'data'])) return noGrant();
@@ -388,7 +390,7 @@ function fakeSupabase(opts = {}) {
         }
       }
       if (p === '/rest/v1/team_plays') {
-        const seen = () => filterRows(state.teamPlays.filter(r => isMember(r.team_id)), q, ['team_id', 'item_id', 'user_id']);
+        const seen = () => filterRows(state.teamPlays.filter(r => reads(r.team_id)), q, ['team_id', 'item_id', 'user_id']);
         if (m === 'GET') return json(route, 200, page(seen()).map(pick));
         if (m === 'POST') {
           if (!keysOnly(body, ['team_id', 'item_id'])) return noGrant();

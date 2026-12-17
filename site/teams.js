@@ -72,6 +72,7 @@ async function allRows(query) {
 // ---------- Loading ----------
 const myRow = teamId => teams.members.find(m => m.team_id === teamId && m.user_id === account.user?.id);
 const activeTeams = () => teams.list.filter(t => myRow(t.id)?.status === 'active');
+const isTeamMember = teamId => myRow(teamId)?.status === 'active';
 const isCaptain = teamId => { const r = myRow(teamId); return r?.status === 'active' && r.role === 'captain'; };
 
 async function loadTeams() {
@@ -109,7 +110,8 @@ async function updateTeamsBadge() {
         .order('created_at', { ascending: false }).limit(500);
       if (error) throw error;
       if (seq !== teamBadgeSeq || account.user?.id !== uid) return;
-      for (const r of data) if (r.created_at > teamSeen(uid, r.team_id)) newBy.set(r.team_id, (newBy.get(r.team_id) || 0) + 1);
+      const mineIds = new Set(mine.map(t => t.id));   // 009: the admin reads other teams' records too
+      for (const r of data) if (mineIds.has(r.team_id) && r.created_at > teamSeen(uid, r.team_id)) newBy.set(r.team_id, (newBy.get(r.team_id) || 0) + 1);
     } catch { /* offline or 008 not run: no badge */ }
   }
   teams.newByTeam = newBy;
@@ -172,6 +174,15 @@ function renderTeams() {
       fresh ? el('span', { className: 'team-tag new' }, `${fresh > 99 ? '99+' : fresh} yeni`) : null,
       icon('chevron-right'));
   }));
+  // 009: the admin sees every other team, to look inside (read only).
+  const others = teams.admin ? teams.list.filter(t => !mine.includes(t)) : [];
+  $('#teams-all-box').hidden = !others.length;
+  $('#teams-all').replaceChildren(...others.map(t => el('button', { type: 'button', className: 'team-row', onclick: () => openTeam(t.id) },
+    teamMono(t.name),
+    el('span', { className: 'team-row-text' },
+      el('b', { textContent: t.name }),
+      el('span', { className: 'muted' }, `Kapitan: ${whoName(t.captain)} · ${teams.members.filter(x => x.team_id === t.id && x.status === 'active').length} üzv`)),
+    icon('chevron-right'))));
   $('#teams-empty').hidden = !teams.loaded || mine.length > 0;
   $('#teams-empty').textContent = invites.length
     ? 'Dəvəti qəbul edəndən sonra komanda burada görünəcək.'
@@ -260,7 +271,7 @@ async function reloadTeam() {
   try {
     // The members too: someone may have joined or left.
     await loadTeams();
-    if (!activeTeams().some(t => t.id === team?.id)) {
+    if (!activeTeams().some(t => t.id === team?.id) && !(teams.admin && teams.list.some(t => t.id === team?.id))) {
       teamDialog.close();
       teamsMsg('Artıq bu komandada deyilsən.');
       openTeams();
@@ -315,7 +326,9 @@ function renderTeam() {
   const members = teams.members.filter(x => x.team_id === team.id);
   const active = members.filter(x => x.status === 'active');
   $('#team-name').textContent = t?.name || 'Komanda';
-  $('#team-sub').textContent = isCaptain(team.id) ? `Kapitansan · ${active.length} üzv` : `Kapitan: ${whoName(t?.captain)} · ${active.length} üzv`;
+  const viewer = !isTeamMember(team.id);   // the admin looking at a team he is not in (009): read only
+  $('#team-sub').textContent = (viewer ? 'Yalnız baxış · ' : '') + (isCaptain(team.id) ? `Kapitansan · ${active.length} üzv` : `Kapitan: ${whoName(t?.captain)} · ${active.length} üzv`);
+  $('#team-add').hidden = viewer;
   for (const b of document.querySelectorAll('#team-dialog [data-ttab]')) { const on = b.dataset.ttab === team.tab; b.classList.toggle('on', on); b.ariaPressed = String(on); }
   const n = type => team.rows.filter(r => r.type === type).length;
   $('#team-n-fact').textContent = team.loaded ? ` ${n('fact')}` : '';
@@ -493,7 +506,7 @@ function teamQuestionCard(r, words) {
   const mineOn = plays.some(p => p.user_id === uid);
   const others = plays.map(p => p.user_id === uid ? 'sən' : whoName(p.user_id));
   li.append(el('div', { className: 'team-play' },
-    el('button', { type: 'button', className: 'chip play-btn' + (mineOn ? ' on' : ''), ariaPressed: String(mineOn),
+    !isTeamMember(team.id) ? null : el('button', { type: 'button', className: 'chip play-btn' + (mineOn ? ' on' : ''), ariaPressed: String(mineOn),
       title: mineOn ? 'İşarəni götür' : 'Bu sualı oynamışam', onclick: e => togglePlay(r, e.currentTarget) },
     icon('check-circle'), ' Oynadım'),
     el('span', { className: 'muted team-played' }, others.length ? 'Oynayıb: ' + others.join(', ') : 'Hələ heç kim oynamayıb')));
@@ -533,7 +546,7 @@ function renderTeamMembers(members) {
     return socialRow(who(m.user_id), tag, act);
   }));
   $('#team-invite-box').hidden = !cap;
-  $('#team-leave').hidden = cap;
+  $('#team-leave').hidden = cap || !isTeamMember(team.id);
   renderInviteHits();
 }
 
@@ -792,6 +805,7 @@ async function checkAdmin() {
   if (account.user?.id !== uid) return;
   teams.admin = admin;
   $('#btn-team-requests').hidden = !admin;
+  if (teamsDialog.open) renderTeams();
   if (admin) await loadAdminRows().catch(() => {});
   else { teams.adminRows = []; setTeamsAttention(); }
 }

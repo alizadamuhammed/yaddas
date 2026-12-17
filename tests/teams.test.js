@@ -301,3 +301,48 @@ test('008 işlədilməyib: menyu işləyir, Komandalar aydın xəta göstərir; 
   assert.equal(await K.page.locator('#view-team').isVisible(), false, '"Komandaya göndər" without a team');
   assert.deepEqual(K.errors, []);
 });
+
+test('admin (009): "Bütün komandalar" siyahısı, istənilən komandaya yalnız baxış; başqası siyahını görmür', async () => {
+  const supa = fakeSupabase({ users: people() });
+  const uk = uidOf(supa, 'k@example.com'), ur = uidOf(supa, 'r@example.com'), um = uidOf(supa, 'm@example.com');
+  supa.state.admins.add(um);
+  const tid = seedTeam(supa, 'Gəncə Ulduzları', uk, [ur]);
+  const at = '2026-12-02T00:00:00.000Z';
+  supa.state.teamItems.push(
+    { id: crypto.randomUUID(), team_id: tid, author: uk, type: 'fact', data: { type: 'fact', text: 'Komandanın gizli faktı', answer: 'Cavab', tags: [], images: [] }, created_at: at, updated_at: at },
+    { id: 'q1', team_id: tid, author: ur, type: 'question', data: { type: 'question', qtype: 'nhn', text: 'Komandanın sualı', answer: 'Sualın cavabı', tags: [], images: [] }, created_at: at, updated_at: at });
+  supa.state.teamPlays.push({ team_id: tid, item_id: 'q1', user_id: uk, at });
+
+  const M = await device(supa);
+  await signIn(M.page, 'm@example.com');
+  await openMenu(M.page);
+  await M.page.click('#btn-teams');
+  await M.page.waitForFunction(() => teams.loaded && teams.admin);
+  await M.page.locator('#teams-all .team-row', { hasText: 'Gəncə Ulduzları' }).waitFor();
+  assert.match(await M.page.textContent('#teams-all'), /Kapitan: @kerim · 2 üzv|Kapitan: kerim · 2 üzv/);
+  assert.equal(await M.page.locator('#teams-list .team-row').count(), 0, 'not his own team');
+  await M.page.locator('#teams-all .team-row', { hasText: 'Gəncə Ulduzları' }).click();
+  await M.page.waitForFunction(() => team?.loaded && !$('#team-msg').textContent.startsWith('Yüklənir'));
+  assert.match(await M.page.textContent('#team-sub'), /Yalnız baxış/);
+  assert.match(await M.page.textContent('#team-list'), /Komandanın gizli faktı/);
+  assert.equal(await M.page.locator('#team-add').isVisible(), false, 'the admin may not add');
+  await M.page.click('[data-ttab=question]');
+  assert.match(await M.page.textContent('#team-list'), /Oynayıb: (@kerim|kerim)/);
+  assert.equal(await M.page.locator('.play-btn').count(), 0, 'the admin may not mark "Oynadım"');
+  await M.page.click('[data-ttab=members]');
+  assert.equal(await M.page.locator('#team-invite-box').isVisible(), false);
+  assert.equal(await M.page.locator('#team-leave').isVisible(), false);
+  // Still open after a refresh (not "Artıq bu komandada deyilsən").
+  await M.page.click('#team-refresh');
+  await M.page.waitForFunction(() => team?.loaded && !$('#team-msg').textContent.startsWith('Yüklənir'));
+  assert.equal(await M.page.locator('#team-dialog').isVisible(), true);
+
+  // Someone else (not admin, not a member) sees no list.
+  const S = await device(supa);
+  await signIn(S.page, 's@example.com');
+  await openMenu(S.page);
+  await S.page.click('#btn-teams');
+  await S.page.waitForFunction(() => teams.loaded);
+  assert.equal(await S.page.locator('#teams-all-box').isVisible(), false);
+  assert.deepEqual([...M.errors, ...S.errors], []);
+});
