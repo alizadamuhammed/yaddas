@@ -92,10 +92,23 @@
       <div class="list-bar">
         <span id="result-info"></span>
         <span class="spacer"></span>
+        <button id="btn-select" class="icon-btn" title="Seç: bir neçə qeydi birlikdə sil, göndər, teqlə" aria-label="Seç"><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg> Seç</button>
         <button id="btn-shuffle" class="icon-btn" title="Qarışdır: siyahını təsadüfi düz" aria-label="Qarışdır"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
         <button id="btn-answers" class="icon-btn" title="Cavabları göstər" aria-label="Cavabları göstər"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
       </div>
       <ul id="list" class="list"></ul>
+      <div id="sel-bar" class="multi-bar" hidden>
+        <div class="sel-top"><b id="sel-count" role="status"></b><span class="spacer"></span>
+          <button type="button" id="sel-all" class="small"></button>
+          <button type="button" id="sel-done" class="small primary">Bitir</button></div>
+        <div class="sel-actions">
+          <button type="button" id="sel-star" class="chip"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> Ulduz</button>
+          <button type="button" id="sel-tag" class="chip"><svg class="ic" aria-hidden="true"><use href="#i-hash"/></svg> Teq</button>
+          <button type="button" id="sel-send" class="chip"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> Dosta</button>
+          <button type="button" id="sel-team" class="chip"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg> Komanda</button>
+          <button type="button" id="sel-del" class="chip danger"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Sil</button>
+        </div>
+      </div>
       <p id="empty" class="empty" hidden></p>
     </div>
 
@@ -677,6 +690,23 @@
     </div>
   </dialog>
 
+  <dialog id="sel-tag-dialog">
+    <form id="sel-tag-form">
+      <h2 tabindex="-1" autofocus>Teqlər</h2>
+      <p id="sel-tag-what" class="muted"></p>
+      <label>Teq əlavə et <span class="muted">(bir neçəsini vergüllə yaz)</span>
+        <input id="sel-tag-input" type="text" list="sel-tag-list" autocomplete="off" placeholder="məs. tarix, ədəbiyyat"></label>
+      <datalist id="sel-tag-list"></datalist>
+      <div class="fs-label">Hamısından götür <span class="muted">(teqə toxun)</span></div>
+      <div id="sel-tag-have" class="sel-tag-have"></div>
+      <menu>
+        <button type="button" id="sel-tag-cancel">Bağla</button>
+        <span class="spacer"></span>
+        <button type="submit" class="primary">Əlavə et</button>
+      </menu>
+    </form>
+  </dialog>
+
   <dialog id="team-send-dialog">
     <form id="team-send-form">
       <h2 tabindex="-1" autofocus>Komandaya göndər</h2>
@@ -806,6 +836,7 @@
   <script src="feed.js"></script>
   <script src="sends.js"></script>
   <script src="teams.js"></script>
+  <script src="select.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -728,14 +728,18 @@ async function copyTeamItem(r, btn) {
   }
 }
 
-// ---------- "Komandaya göndər": one of my facts, from its view ----------
-let teamSendItem = null;
-async function openTeamSend(it) {
-  if (!account.user || !it || it.type !== 'fact') return;
-  teamSendItem = it;
+// ---------- "Komandaya göndər": my facts, from a fact's view or from "Seç" ----------
+let teamSendItems = [];
+async function openTeamSend(list) {
+  const all = [].concat(list).filter(it => it && !it.deleted && it.type === 'fact');
+  if (!account.user || !all.length) return;
+  const its = all.slice(0, SEND_MAX);
+  teamSendItems = its;
+  const it = its.length === 1 ? its[0] : null;   // the "already there" check is for one fact
   const m = $('#team-send-msg');
   m.textContent = ''; m.classList.remove('ok');
-  $('#team-send-what').textContent = 'Fakt: ' + (it.text || it.answer || '').slice(0, 90);
+  $('#team-send-what').textContent = it ? 'Fakt: ' + (it.text || it.answer || '').slice(0, 90)
+    : `${its.length} fakt` + (all.length > SEND_MAX ? ` (seçilən ${all.length} faktdan ilk ${SEND_MAX}-i)` : '');
   $('#team-send-go').hidden = false;
   $('#team-send-go').disabled = false;
   $('#team-send-cancel').textContent = 'Ləğv et';
@@ -745,7 +749,7 @@ async function openTeamSend(it) {
   const mine = activeTeams();
   // Where I already wrote this fact (same text), in any of my teams: the server finds it by the text's start.
   const sentTo = new Set();
-  if (mine.length && it.text) {
+  if (mine.length && it?.text) {
     try {
       const { data, error } = await sb.from('team_items').select('team_id').eq('author', account.user.id).eq('type', 'fact')
         .in('team_id', mine.map(t => t.id)).like('data->>text', likeEscape(it.text.slice(0, 300)) + '%').limit(100);
@@ -753,7 +757,7 @@ async function openTeamSend(it) {
       for (const r of data) sentTo.add(r.team_id);
     } catch { /* not knowing only hides the warning */ }
   }
-  if (teamSendItem !== it || !teamSendDialog.open) return;
+  if (teamSendItems !== its || !teamSendDialog.open) return;
   $('#team-send-go').hidden = !mine.length;
   $('#team-send-teams').replaceChildren(...(mine.length ? mine.map(t => {
     const sent = sentTo.has(t.id);
@@ -768,18 +772,22 @@ $('#team-send-form').addEventListener('submit', async e => {
   const to = [...document.querySelectorAll('#team-send-teams input:checked')].map(i => i.value);
   const m = $('#team-send-msg');
   if (!to.length) { m.textContent = 'Hansı komandaya? Ən azı birini seç.'; return; }
-  const it = teamSendItem;
+  const its = teamSendItems;
   const btn = $('#team-send-go');
   btn.disabled = true;
   m.classList.remove('ok');
   m.textContent = 'Göndərilir…';
   try {
-    const d = teamData(it, 'fact');
-    await uploadTeamPics(d.images);
-    const { error } = await sb.from('team_items').insert(to.map(team_id => ({ id: crypto.randomUUID(), team_id, type: 'fact', data: d })));
+    const rows = [];
+    for (const it of its) {
+      const d = teamData(it, 'fact');
+      await uploadTeamPics(d.images);
+      rows.push(...to.map(team_id => ({ id: crypto.randomUUID(), team_id, type: 'fact', data: d })));
+    }
+    const { error } = await sb.from('team_items').insert(rows);
     if (error) throw error;
     const names = to.map(id => '«' + (teams.list.find(t => t.id === id)?.name || '') + '»').join(', ');
-    m.textContent = `Göndərildi: ${names}.`;
+    m.textContent = (its.length > 1 ? `${its.length} fakt göndərildi: ` : 'Göndərildi: ') + `${names}.`;
     m.classList.add('ok');
     btn.hidden = true;
     $('#team-send-cancel').textContent = 'Bağla';

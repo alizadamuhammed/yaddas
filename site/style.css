@@ -884,3 +884,31 @@ button.title.hidden-answer { border-color: transparent; padding: 2px 14px; }
 #team-send-teams .badge-dup { font-size: var(--fs-xs); }
 .team-req-card .pick-answer { overflow-wrap: anywhere; }
 .team-req-card .friend-actions { gap: 8px; }
+
+/* ---------- "Seç": choosing several records ---------- */
+.multi-bar {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 6;
+  background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px -8px rgba(0,0,0,.22);
+  padding: 8px max(12px, calc((100vw - 820px) / 2)) 10px;
+}
+.sel-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sel-top .spacer { flex: 1; }
+.sel-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.sel-actions .chip { flex-direction: column; gap: 2px; padding: 6px 2px; border-radius: var(--r-md); font-size: var(--fs-xs); min-width: 0; }
+.sel-actions .chip.danger { color: var(--danger); }
+body.selecting main { padding-bottom: calc(var(--nav-h) + 140px + env(safe-area-inset-bottom)); }
+body.selecting #btn-add { display: none; }
+body.selecting .list { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.selecting .item .star { visibility: hidden; }
+body.selecting .item::after {
+  content: ''; position: absolute; top: 14px; right: 12px; width: 22px; height: 22px; box-sizing: border-box;
+  border-radius: 50%; border: 2px solid var(--field-line); background: var(--card);
+}
+body.selecting .item.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+body.selecting .item.sel::after {
+  content: '✓'; border-color: var(--accent); background: var(--accent); color: var(--on-accent);
+  font: 700 14px/18px system-ui, sans-serif; text-align: center;
+}
+#btn-select.on { color: var(--accent); }
+.sel-tag-have { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.sel-tag-have .tag .ic { width: 14px; height: 14px; }

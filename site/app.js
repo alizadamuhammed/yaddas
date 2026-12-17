@@ -344,6 +344,7 @@ function toggleTag(t) {
 }
 
 function render() {
+  if (typeof selSync === 'function') selSync();
   const all = live();
   const isReview = state.type === 'review';
   const isBooks = state.type === 'books';
@@ -412,6 +413,7 @@ function render() {
   const words = searchWords();
   const rows = filtered();
   $('#list').replaceChildren(...rows.map(it => renderItem(it, words)));
+  if (typeof selSync === 'function') selSync(rows);
 
   const total = all.filter(i => i.type === state.type).length;
   const filtering = words.length || state.tags.size || state.source || state.star || (state.type === 'quote' && state.used !== 'all')
