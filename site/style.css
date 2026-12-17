@@ -393,7 +393,6 @@ menu { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 0; }
 .pill.no { background: var(--danger-soft); color: var(--danger); }
 .card-q { font-size: var(--fs-lg); line-height: 1.45; margin: 0; white-space: pre-wrap; }
 .card-a { font-size: var(--fs-xl); font-weight: 700; color: var(--accent); margin: 8px 0 0; }
-.card .blank { display: inline-block; border-bottom: 2px solid var(--accent); color: transparent; min-width: 3em; }
 .card .meta, .card .note { font-size: var(--fs-sm); color: var(--muted); margin: 0; }
 .card .note { white-space: pre-wrap; }
 .card .note.warn { color: var(--warn-text); background: var(--warn-bg); border-radius: var(--r-sm); padding: 6px 8px; font-style: normal; }

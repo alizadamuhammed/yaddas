@@ -236,7 +236,7 @@ function inboxCard(r) {
     for (const row of rows) card.append(el('p', { className: 'pick-text' }, `${row.p ? row.p + '. ' : ''}${row.q}`));
     if (!hide) for (const row of rows.filter(row => row.a)) card.append(el('p', { className: 'pick-answer-line' }, `${row.p ? row.p + '. ' : ''}${row.a}`));
   } else if (r.type === 'fact') {
-    if (it.text) card.append(el('p', { className: 'pick-text' }, hide ? maskAnswer(it.text, it.answer) : it.text));
+    if (it.text) card.append(el('p', { className: 'pick-text' }, it.text));
     if (it.answer && !hide) card.append(el('h3', { className: 'pick-answer' }, it.answer));
   } else {
     if (it.text) card.append(el('p', { className: 'pick-text' }, it.text));

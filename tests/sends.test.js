@@ -100,7 +100,7 @@ test('Sına: cavab gizli, "Bilmədim" göndərənə görünür, qəbul edilən t
   await signIn(B.page, 'b@example.com');
   await openInboxUI(B.page);
   const quizCard = B.page.locator('.inbox-card.quiz');
-  assert.doesNotMatch(await quizCard.textContent(), /Mariya/, 'the answer is hidden, also inside the fact');
+  assert.equal(await quizCard.locator('.pick-answer').count(), 0, 'the answer line shows only after the guess');
   await quizCard.getByRole('button', { name: 'Cavabı göstər' }).click();
   assert.match(await B.page.locator('.inbox-card.quiz').textContent(), /Mariya Küri/);
   await B.page.locator('.inbox-card.quiz').getByRole('button', { name: '✗ Bilmədim' }).click();
