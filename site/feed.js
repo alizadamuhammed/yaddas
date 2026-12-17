@@ -51,9 +51,9 @@ function feedErrorText(err) {
   if (err?.code === '42703' && /shared_at/.test(msg)) return 'Bazada paylaşma hissəsi yoxdur (supabase/005_sharing.sql işlədilməyib).';
   if (err?.code === 'PGRST202' || err?.code === '42883' || /feed_page|shared_items/.test(msg)) return 'Bazada lent hissəsi yoxdur (supabase/006_hardening.sql işlədilməyib).';
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
-  return 'Xəta: ' + (msg || 'naməlum');
+  return otherErrorText(err);
 }
-const feedMsg = text => { $('#feed-msg').textContent = text; };
+const feedMsg = text => setMsg($('#feed-msg'), text);
 
 // Friends' ids from the friends window's data (social.js), loaded if needed.
 async function friendIds() {
@@ -206,8 +206,8 @@ function feedCard(r) {
 }
 
 function renderFeed() {
-  for (const b of document.querySelectorAll('#feed-dialog [data-fscope]')) b.classList.toggle('on', b.dataset.fscope === feed.scope);
-  for (const b of document.querySelectorAll('#feed-dialog [data-ftype2]')) b.classList.toggle('on', b.dataset.ftype2 === feed.type);
+  for (const b of document.querySelectorAll('#feed-dialog [data-fscope]')) { const on = b.dataset.fscope === feed.scope; b.classList.toggle('on', on); b.ariaPressed = String(on); }
+  for (const b of document.querySelectorAll('#feed-dialog [data-ftype2]')) { const on = b.dataset.ftype2 === feed.type; b.classList.toggle('on', on); b.ariaPressed = String(on); }
   const words = fold(feed.q).split(/\s+/).filter(Boolean);
   const rows = feed.rows.filter(r => {
     if (!words.length) return true;

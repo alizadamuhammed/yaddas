@@ -51,7 +51,7 @@ test('sorğu → admin təsdiqi → kapitan dəvət edir → üzv qəbul edir; a
   assert.equal(supa.state.teamRequests.length, 1);
   assert.equal(supa.state.teamRequests[0].name, 'Bakı Bilicilər');
   assert.equal(await K.page.locator('#team-req-form').isVisible(), false, 'a second request while one waits');
-  assert.match(await K.page.textContent('#team-req-list'), /Bakı Bilicilər · sayt sahibinin cavabını gözləyir/);
+  assert.match(await K.page.textContent('#team-req-list'), /Bakı Bilicilər\s*Cavab gözləyir/);
 
   const M = await device(supa);
   await signIn(M.page, 'm@example.com');
@@ -68,16 +68,17 @@ test('sorğu → admin təsdiqi → kapitan dəvət edir → üzv qəbul edir; a
   // The captain invites by username.
   await K.page.click('#teams-refresh');
   await K.page.locator('.team-row', { hasText: 'Bakı Bilicilər' }).waitFor();
-  assert.match(await K.page.textContent('#team-req-list'), /təsdiqləndi ✓/);
+  assert.match(await K.page.textContent('#team-req-list'), /Təsdiqləndi/);
   await K.page.locator('.team-row', { hasText: 'Bakı Bilicilər' }).click();
   await K.page.waitForFunction(() => team?.loaded);
   assert.match(await K.page.textContent('#team-sub'), /Kapitansan · 1 üzv/);
   await K.page.click('[data-ttab=members]');
   await K.page.fill('#team-invite-q', 'ram');
   await K.page.locator('#team-invite-results .social-row', { hasText: '@ramazan' }).getByRole('button', { name: 'Dəvət et' }).click();
-  await K.page.waitForFunction(() => /@ramazan dəvət olundu/.test($('#team-msg').textContent) && /dəvət gözləyir/.test($('#team-member-list').textContent));
+  await K.page.waitForFunction(() => /@ramazan dəvət olundu/.test($('#team-invite-msg').textContent) && /Dəvət olunub/.test($('#team-member-list').textContent));
   assert.deepEqual(supa.state.teamMembers.find(x => x.user_id === ur), { ...supa.state.teamMembers.find(x => x.user_id === ur), status: 'invited', role: 'member' });
-  assert.match(await K.page.textContent('#team-member-list'), /dəvət gözləyir/);
+  assert.match(await K.page.textContent('#team-member-list'), /Dəvət olunub/);
+  assert.equal(await K.page.evaluate(() => document.activeElement.id), 'team-invite-q', 'the keyboard stays in the invite field');
   assert.equal(await K.page.locator('#team-leave').isVisible(), false, 'the captain gets "Komandadan çıx"');
 
   // The invited user: a badge, then accepts.
@@ -107,7 +108,7 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   assert.match(await K.page.textContent('#team-list'), /Hələ fakt yoxdur/);
   await K.page.click('#team-add');
   await K.page.waitForSelector('#editor[open]');
-  assert.equal(await K.page.textContent('#form-title'), 'Komandaya yeni fakt');
+  assert.equal(await K.page.textContent('#form-title'), '«Bakı Bilicilər»: yeni fakt');
   for (const personal of ['[name=star]', '[name=note]', '#btn-delete']) assert.equal(await K.page.locator('#form ' + personal).isVisible(), false, personal + ' in team mode');
   await K.page.fill('#f-text', 'Rus dilindəki «vokzal» sözü Londondakı Vauxhall stansiyasının adından gəlir');
   await K.page.fill('#form [name=answer]', 'Vauxhall');
@@ -121,7 +122,7 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   await K.page.waitForFunction(() => draftImages.length === 1);
   await K.page.check('#f-team-mine');
   await K.page.click('#form button[type=submit]');
-  await K.page.waitForFunction(() => !$('#editor').open && /Fakt komandaya əlavə olundu/.test($('#team-msg').textContent));
+  await K.page.waitForFunction(() => !$('#editor').open && [...document.querySelectorAll('.toast')].some(t => /Fakt komandaya əlavə olundu/.test(t.textContent)));
   assert.equal(supa.state.teamItems.length, 1);
   const item = supa.state.teamItems[0];
   assert.equal(item.author, uk);
@@ -146,6 +147,11 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   assert.match(await card.textContent(), /@kerim/);
   assert.match(await card.textContent(), /Yeni/);
   assert.equal(await card.locator('.title.hidden-answer').count(), 1, 'the answer is hidden');
+  // The hidden answer is a button (keyboard, screen reader); after it opens the keyboard stays on the card.
+  await card.getByRole('button', { name: 'Cavabı göstər' }).focus();
+  await R.page.keyboard.press('Enter');
+  assert.match(await R.page.locator('.team-item', { hasText: 'Vauxhall stansiyasının' }).locator('.title').textContent(), /Vauxhall/);
+  assert.equal(await R.page.evaluate(() => document.activeElement.classList.contains('team-item')), true, 'focus is lost after opening the answer');
   await card.locator('.pick-pics img:not(.loading)').waitFor();
   await R.page.click('#team-answers');
   assert.match(await R.page.locator('.team-item').first().locator('.title').textContent(), /Vauxhall/);
@@ -174,6 +180,11 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   assert.equal(sent.data.text, 'Ramazanın öz faktı');
   assert.equal('note' in sent.data || 'star' in sent.data, false);
   await R.page.click('#team-send-cancel');
+  // Sent once: the next time the team says so and is not ticked.
+  await R.page.click('#view-team');
+  await R.page.locator('#team-send-teams .badge-dup', { hasText: 'Bu fakt artıq orada var' }).waitFor();
+  assert.equal(await R.page.locator('#team-send-teams input:checked').count(), 0);
+  await R.page.click('#team-send-cancel');
   await R.page.evaluate(() => $('#view-dialog').close());
 
   // Filters: by author, A–Z; shuffle keeps them all.
@@ -186,13 +197,14 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   assert.match(await R.page.locator('.team-item .text').first().textContent(), /^Ramazanın/);   // "Öz" < "Vauxhall"
   await R.page.click('#team-shuffle');
   assert.equal(await R.page.locator('.team-item').count(), 2);
-  // My own fact: edit it.
+  // My own fact: nothing to copy, only edit or delete.
+  assert.equal(await R.page.locator('.team-item', { hasText: 'Ramazanın öz faktı' }).getByRole('button', { name: 'Mənə əlavə et' }).count(), 0);
   await R.page.locator('.team-item', { hasText: 'Ramazanın öz faktı' }).getByRole('button', { name: 'Redaktə et' }).click();
   await R.page.waitForSelector('#editor[open]');
   assert.equal(await R.page.locator('#f-team-mine-row').isVisible(), false, '"öz faktlarıma da yaz" while editing');
   await R.page.fill('#f-text', 'Ramazanın öz faktı (düzəldilib)');
   await R.page.click('#form button[type=submit]');
-  await R.page.waitForFunction(() => /Dəyişiklik yazıldı/.test($('#team-msg').textContent));
+  await R.page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /Dəyişiklik yazıldı/.test(t.textContent)));
   assert.equal(sent.data.text, 'Ramazanın öz faktı (düzəldilib)');
   assert.equal(await R.page.evaluate(() => items.some(i => i.text === 'Ramazanın öz faktı (düzəldilib)')), false, 'editing a team fact changed my notes');
 
@@ -200,7 +212,7 @@ test('faktlar: şəkilli fakt + "öz faktlarıma da yaz", müəllif, Yeni, cavab
   K.answer = true;
   await K.page.click('#team-refresh');
   await K.page.locator('.team-item', { hasText: 'düzəldilib' }).getByRole('button', { name: 'Komandadan sil' }).click();
-  await K.page.waitForFunction(() => /Komandadan silindi/.test($('#team-msg').textContent));
+  await K.page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /Komandadan silindi/.test(t.textContent)));
   assert.equal(supa.state.teamItems.some(r => r.author === ur), false);
   assert.equal(await K.page.locator('.team-item').count(), 1);
   assert.deepEqual([...K.errors, ...R.errors], []);
@@ -218,13 +230,13 @@ test('suallar: NHN sualı, "Oynadım" və "Oynayıb", "Oynamadıqlarım"; üzv �
   assert.equal(await K.page.locator('#team-shuffle').isVisible(), false, 'questions are not shuffled');
   await K.page.click('#team-add');
   await K.page.waitForSelector('#q-dialog[open]');
-  assert.equal(await K.page.textContent('#q-title'), 'Komandaya yeni sual');
+  assert.equal(await K.page.textContent('#q-title'), '«Xəmsəçilər»: yeni sual');
   for (const personal of ['[name=status]', '[name=star]', '#btn-q-delete', '#btn-q-send']) assert.equal(await K.page.locator('#q-form ' + personal).isVisible(), false, personal + ' in team mode');
   await K.page.fill('#q-form [name=text]', 'Bu şəhərin adı fars dilində "küləklər şəhəri" deməkdir');
   await K.page.fill('#q-form [name=answer]', 'Bakı');
   await K.page.fill('#q-form [name=comment]', 'Badkubə');
   await K.page.click('#q-form button[type=submit]');
-  await K.page.waitForFunction(() => /Sual komandaya əlavə olundu/.test($('#team-msg').textContent));
+  await K.page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(t => /Sual komandaya əlavə olundu/.test(t.textContent)));
   const q = supa.state.teamItems[0];
   assert.equal(q.type, 'question');
   assert.equal(q.data.comment, 'Badkubə');
@@ -251,6 +263,7 @@ test('suallar: NHN sualı, "Oynadım" və "Oynayıb", "Oynamadıqlarım"; üzv �
   await K.page.waitForFunction(() => /Oynayıb: @ramazan/.test($('#team-list').textContent));
   await K.page.locator('.team-item.question .play-btn').click();
   await K.page.waitForFunction(() => /Oynayıb: @ramazan, sən/.test($('#team-list').textContent));
+  assert.equal(await K.page.evaluate(() => document.activeElement.classList.contains('play-btn')), true, 'focus is lost after "Oynadım"');
   await K.page.locator('.team-item.question .play-btn').click();   // and takes it back
   await K.page.waitForFunction(() => /Oynayıb: @ramazan$/.test($('.team-played').textContent));
   assert.deepEqual(supa.state.teamPlays.map(x => x.user_id), [ur]);

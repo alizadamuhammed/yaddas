@@ -38,10 +38,15 @@ function teamErrorText(err) {
   if (err?.code === '23503') return 'Bu artıq yoxdur (silinib).';
   if (err?.code === '42501') return 'Buna icazən yoxdur (komandada deyilsən və ya hüququn çatmır).';
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
-  return 'Xəta: ' + (msg || 'naməlum');
+  return otherErrorText(err);
 }
-const teamsMsg = (text, ok = false) => { const m = $('#teams-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
-const teamMsg = (text, ok = false) => { const m = $('#team-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
+const teamsMsg = (text, ok = false) => setMsg($('#teams-msg'), text, ok);
+// #team-msg: loading the team, at the top. What happens to one card goes to a toast (the card may be far down);
+// the invitations have their own line in the members' tab.
+const teamMsg = (text, ok = false) => setMsg($('#team-msg'), text, ok);
+const inviteMsg = (text, ok = false) => setMsg($('#team-invite-msg'), text, ok);
+// The editor's title: which team it writes to.
+const teamLabel = () => '«' + (teams.list.find(t => t.id === team?.id)?.name || 'Komanda') + '»';
 const who = id => social.people.get(id) || { id, username: '…' };
 const whoName = id => { const p = who(id); return p.display_name || '@' + p.username; };
 
@@ -138,7 +143,8 @@ async function reloadTeams() {
   renderTeams();
 }
 
-const actBtnT = (text, fn, cls = '') => el('button', { type: 'button', className: cls, textContent: text, onclick: e => fn(e.currentTarget) });
+// A team's mark in the list: the first letter of its name (the same shield on every row tells nothing).
+const teamMono = name => el('span', { className: 'team-badge', ariaHidden: 'true', textContent: ([...(name || '').trim()][0] || '?').toLocaleUpperCase('az') });
 
 function renderTeams() {
   const uid = account.user?.id;
@@ -151,30 +157,33 @@ function renderTeams() {
         el('b', { textContent: t?.name || 'Komanda' }),
         el('span', { className: 'muted' }, `${whoName(inv.invited_by || t?.captain)} səni komandaya dəvət edir`)),
       el('div', { className: 'acts' },
-        actBtnT('Rədd et', b => answerInvite(inv.team_id, false, b)),
-        actBtnT('Qəbul et', b => answerInvite(inv.team_id, true, b), 'primary')));
+        actBtn('Rədd et', b => answerInvite(inv.team_id, false, b)),
+        actBtn('Qəbul et', b => answerInvite(inv.team_id, true, b), 'primary')));
   }));
   const mine = activeTeams();
   $('#teams-list').replaceChildren(...mine.map(t => {
     const n = teams.members.filter(x => x.team_id === t.id && x.status === 'active').length;
     const fresh = teams.newByTeam.get(t.id) || 0;
     return el('button', { type: 'button', className: 'team-row', onclick: () => openTeam(t.id) },
-      el('span', { className: 'team-badge', ariaHidden: 'true' }, icon('shield')),
+      teamMono(t.name),
       el('span', { className: 'team-row-text' },
         el('b', { textContent: t.name }),
         el('span', { className: 'muted' }, [isCaptain(t.id) ? 'Kapitansan' : `Kapitan: ${whoName(t.captain)}`, `${n} üzv`].join(' · '))),
-      fresh ? el('span', { className: 'friend-new' }, `${fresh > 99 ? '99+' : fresh} yeni`) : null,
+      fresh ? el('span', { className: 'team-tag new' }, `${fresh > 99 ? '99+' : fresh} yeni`) : null,
       icon('chevron-right'));
   }));
   $('#teams-empty').hidden = !teams.loaded || mine.length > 0;
+  $('#teams-empty').textContent = invites.length
+    ? 'Dəvəti qəbul edəndən sonra komanda burada görünəcək.'
+    : 'Hələ heç bir komandada deyilsən. Kapitan səni istifadəçi adınla dəvət edə bilər, ya da aşağıdan öz komandanı aç.';
   // My requests: the one waiting, then the latest answers.
   const pending = teams.requests.find(r => r.status === 'pending');
   $('#team-req-form').hidden = !!pending;
   const shown = teams.requests.slice(0, 3);
   $('#team-req-list').replaceChildren(...shown.map(r => el('p', { className: 'team-req ' + r.status },
-    el('b', { textContent: r.name }), ' · ',
-    el('span', { textContent: r.status === 'pending' ? 'sayt sahibinin cavabını gözləyir' : r.status === 'approved' ? 'təsdiqləndi ✓' : 'rədd edildi' }),
-    el('span', { className: 'muted' }, ' · ' + feedDate(r.created_at)))));
+    el('b', { textContent: r.name }),
+    el('span', { className: 'team-req-status', textContent: r.status === 'pending' ? 'Cavab gözləyir' : r.status === 'approved' ? 'Təsdiqləndi' : 'Rədd edildi' }),
+    el('span', { className: 'muted' }, feedDate(r.created_at)))));
 }
 
 async function answerInvite(teamId, yes, btn) {
@@ -223,6 +232,7 @@ async function openTeam(id, tab = 'fact') {
   team.tab = tab;
   team.newSince = teamSeen(uid, id);
   $('#team-q').value = team.q;
+  inviteMsg('');
   teamsDialog.open && teamsDialog.close();
   teamMsg('Yüklənir…');
   renderTeam();
@@ -306,7 +316,7 @@ function renderTeam() {
   const active = members.filter(x => x.status === 'active');
   $('#team-name').textContent = t?.name || 'Komanda';
   $('#team-sub').textContent = isCaptain(team.id) ? `Kapitansan · ${active.length} üzv` : `Kapitan: ${whoName(t?.captain)} · ${active.length} üzv`;
-  for (const b of document.querySelectorAll('#team-dialog [data-ttab]')) b.classList.toggle('on', b.dataset.ttab === team.tab);
+  for (const b of document.querySelectorAll('#team-dialog [data-ttab]')) { const on = b.dataset.ttab === team.tab; b.classList.toggle('on', on); b.ariaPressed = String(on); }
   const n = type => team.rows.filter(r => r.type === type).length;
   $('#team-n-fact').textContent = team.loaded ? ` ${n('fact')}` : '';
   $('#team-n-question').textContent = team.loaded ? ` ${n('question')}` : '';
@@ -326,7 +336,10 @@ function renderTeam() {
   $('#team-author').value = team.author;
   $('#team-author').hidden = authors.length < 2 && team.author === 'all';
   $('#team-sort').value = team.sort === 'shuffle' ? 'new' : team.sort;
-  $('#team-shuffle').hidden = $('#team-answers').hidden = isQ;   // questions: no shuffle; their answers open one by one
+  // Nothing in this section yet: no filters and no counter, only the way to write the first one.
+  const total = n(team.tab);
+  $('#team-bar').hidden = $('#team-info-row').hidden = team.loaded && !total;
+  $('#team-shuffle').hidden = $('#team-answers').hidden = isQ || (team.loaded && !total);   // questions: no shuffle; their answers open one by one
   $('#team-shuffle').classList.toggle('on', !isQ && team.sort === 'shuffle');
   $('#team-answers').replaceChildren(icon(team.showAnswers ? 'eye-off' : 'eye'));
   $('#team-answers').title = $('#team-answers').ariaLabel = team.showAnswers ? 'Cavabları gizlət' : 'Cavabları göstər';
@@ -340,36 +353,48 @@ function renderTeam() {
   const { rows, words } = teamFiltered();
   // One bad record must not empty the whole list.
   $('#team-list').replaceChildren(...rows.flatMap(r => { try { return [isQ ? teamQuestionCard(r, words) : teamFactCard(r, words)]; } catch { return []; } }));
-  const total = n(team.tab);
   const filtering = words.length || team.author !== 'all' || (isQ && team.unplayed);
-  $('#team-info').textContent = !team.loaded ? '' : filtering ? `${rows.length} nəticə · cəmi ${total}` : `${total} ${isQ ? 'sual' : 'fakt'}`;
+  $('#team-info').textContent = !team.loaded || !total ? '' : filtering ? `${rows.length} nəticə · cəmi ${total}` : `${total} ${isQ ? 'sual' : 'fakt'}`;
   if (team.loaded && !rows.length && !$('#team-msg').textContent) {
     $('#team-list').replaceChildren(el('li', { className: 'muted empty-note' },
       total ? (isQ && team.unplayed ? 'Hamısını oynamısan.' : 'Heç nə tapılmadı.')
-        : isQ ? 'Hələ sual yoxdur. “Sual” ilə NHN sualı və ya Xəmsə mövzusu yaz.' : 'Hələ fakt yoxdur. “Fakt” ilə ilkini yaz və ya öz faktını aç: “Komandaya göndər”.'));
+        : isQ ? 'Hələ sual yoxdur. «Sual» düyməsi ilə NHN sualı və ya Xəmsə mövzusu yaz.'
+          : 'Hələ fakt yoxdur. «Fakt» düyməsi ilə ilkini yaz və ya öz faktını aç, «Komandaya göndər» seç.'));
   }
 }
 
 const isTeamNew = r => !!team.newSince && r.created_at > team.newSince && r.author !== account.user?.id;
 
 // Author, date, "Yeni"; then what I may do with it: copy it, and (mine / captain) edit or delete.
+// Two blocks, so the buttons stay together on the right when a narrow card wraps the line.
 function teamFoot(r) {
   const uid = account.user?.id, mine = r.author === uid;
-  const foot = el('div', { className: 'team-foot' },
-    el('span', { className: 'team-author', title: who(r.author).display_name || '' }, '@' + who(r.author).username),
-    el('span', { className: 'muted' }, feedDate(r.created_at)),
-    isTeamNew(r) ? el('span', { className: 'friend-new' }, 'Yeni') : null,
-    el('span', { className: 'spacer' }));
-  const copied = items.some(m => !m.deleted && m.copiedFrom?.id === 'team:' + r.id);
-  const add = el('button', { type: 'button', className: 'small', title: 'Öz qeydlərimə köçür' }, icon('plus'), ' Mənə əlavə et');
-  if (copied || mine) { add.disabled = true; add.textContent = mine ? 'Sənin qeydin' : '✓ Məndə var'; }
-  add.onclick = e => { e.stopPropagation(); copyTeamItem(r, add); };
-  foot.append(add);
-  if (mine) foot.append(el('button', { type: 'button', className: 'icon-btn', title: 'Redaktə et', ariaLabel: 'Redaktə et',
+  const acts = el('div', { className: 'team-foot-acts' });
+  // My own record has nothing to copy; one I already copied says so (text, not a dead button).
+  if (!mine) {
+    if (items.some(m => !m.deleted && m.copiedFrom?.id === 'team:' + r.id)) acts.append(el('span', { className: 'team-have' }, '✓ Məndə var'));
+    else {
+      const add = el('button', { type: 'button', className: 'small', title: 'Öz qeydlərimə köçür' }, icon('plus'), ' Mənə əlavə et');
+      add.onclick = e => { e.stopPropagation(); copyTeamItem(r, add); };
+      acts.append(add);
+    }
+  }
+  if (mine) acts.append(el('button', { type: 'button', className: 'icon-btn', title: 'Redaktə et', ariaLabel: 'Redaktə et',
     onclick: e => { e.stopPropagation(); editTeamItem(r); } }, icon('pencil')));
-  if (mine || isCaptain(team.id)) foot.append(el('button', { type: 'button', className: 'icon-btn danger-ic', title: 'Komandadan sil', ariaLabel: 'Komandadan sil',
+  if (mine || isCaptain(team.id)) acts.append(el('button', { type: 'button', className: 'icon-btn danger-ic', title: 'Komandadan sil', ariaLabel: 'Komandadan sil',
     onclick: e => { e.stopPropagation(); deleteTeamItem(r, e.currentTarget); } }, icon('trash')));
-  return foot;
+  return el('div', { className: 'team-foot' },
+    el('div', { className: 'team-foot-meta' },
+      el('span', { className: 'team-author', title: who(r.author).display_name || '' }, '@' + who(r.author).username),
+      el('span', { className: 'muted' }, feedDate(r.created_at)),
+      isTeamNew(r) ? el('span', { className: 'team-tag new' }, 'Yeni') : null),
+    acts.childNodes.length ? acts : null);
+}
+
+// After a card is drawn again, the keyboard stays where it was (not thrown back to the top of the page).
+function teamRefocus(id, sel) {
+  const li = [...$('#team-list').children].find(x => x.dataset.id === id);
+  (li && (sel ? li.querySelector(sel) : li))?.focus();
 }
 
 function teamPics(r) {
@@ -395,14 +420,16 @@ function teamMeta(it, words) {
 // Like a card in my facts list: the answer is the title, hidden until tapped (or "Cavabları göstər").
 function teamFactCard(r, words) {
   const it = r.data;
-  const li = el('li', { className: 'item fact team-item' + (isTeamNew(r) ? ' new' : ''), tabIndex: 0 });
+  const li = el('li', { className: 'item fact team-item' + (isTeamNew(r) ? ' new' : ''), tabIndex: -1 });
   li.dataset.id = r.id;
   if (it.tags?.length) { li.classList.add('tinted'); li.style = tagStyle(it.tags[0]); }
   const hidden = it.answer && !(team.showAnswers || team.revealed.has(r.id) || words.length);
   if (it.answer) {
     li.classList.add('has-title');
+    // Hidden: a real button (the dots are only a picture of it for the eye).
     li.append(hidden
-      ? el('p', { className: 'title hidden-answer', textContent: '• • •', title: 'Cavabı görmək üçün toxun' })
+      ? el('button', { type: 'button', className: 'title hidden-answer', ariaLabel: 'Cavabı göstər', title: 'Cavabı görmək üçün toxun' },
+        el('span', { ariaHidden: 'true', textContent: '• • •' }))
       : el('p', { className: 'title' }, highlighted(it.answer, words)));
   }
   if (it.text) li.append(el('p', { className: 'text' }, highlighted(it.text, words)));
@@ -410,15 +437,20 @@ function teamFactCard(r, words) {
   if (meta) li.append(meta);
   if (it.images?.length) li.append(teamPics(r));
   li.append(teamFoot(r));
-  const reveal = () => { if (!hidden) return; team.revealed.add(r.id); li.replaceWith(teamFactCard(r, words)); };
-  li.addEventListener('click', reveal);
-  li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) reveal(); });
+  const reveal = () => {
+    if (!hidden) return;
+    team.revealed.add(r.id);
+    const next = teamFactCard(r, words);
+    li.replaceWith(next);
+    next.focus({ preventScroll: true });
+  };
+  li.addEventListener('click', reveal);   // the button, or anywhere on the card
   return li;
 }
 
 function teamQuestionCard(r, words) {
   const it = r.data, uid = account.user?.id;
-  const li = el('li', { className: 'item question team-item' + (isTeamNew(r) ? ' new' : '') });
+  const li = el('li', { className: 'item question team-item' + (isTeamNew(r) ? ' new' : ''), tabIndex: -1 });
   li.dataset.id = r.id;
   if (it.tags?.length) { li.classList.add('tinted'); li.style = tagStyle(it.tags[0]); }
   const open = team.revealed.has(r.id) || words.length > 0;
@@ -428,7 +460,12 @@ function teamQuestionCard(r, words) {
     if (open) return show();
     const b = el('button', { type: 'button', className: 'hidden-answer feed-spoiler', title: 'Cavabı görmək üçün toxun' }, label);
     b.style.letterSpacing = 'normal';
-    b.onclick = () => { team.revealed.add(r.id); li.replaceWith(teamQuestionCard(r, words)); };
+    b.onclick = () => {
+      team.revealed.add(r.id);
+      const next = teamQuestionCard(r, words);
+      li.replaceWith(next);
+      next.focus({ preventScroll: true });
+    };
     return b;
   };
   if (it.qtype === 'xemse') {
@@ -477,9 +514,9 @@ async function togglePlay(r, btn) {
       if (error && error.code !== '23505') throw error;   // already marked (another device): fine
       team.plays.push({ item_id: r.id, user_id: uid, at: new Date().toISOString() });
     }
-    teamMsg('');
-  } catch (err) { teamMsg(teamErrorText(err)); }
+  } catch (err) { toast(teamErrorText(err), [], 6000); }
   renderTeam();
+  teamRefocus(r.id, '.play-btn');
 }
 
 // ---------- Members ----------
@@ -488,10 +525,10 @@ function renderTeamMembers(members) {
   const order = m => (m.role === 'captain' ? 0 : m.status === 'active' ? 1 : 2);
   const list = [...members].sort((a, b) => order(a) - order(b) || who(a.user_id).username.localeCompare(who(b.user_id).username));
   $('#team-member-list').replaceChildren(...list.map(m => {
-    const tag = m.role === 'captain' ? el('span', { className: 'friend-new' }, 'Kapitan')
-      : m.status === 'invited' ? el('span', { className: 'muted' }, 'dəvət gözləyir') : null;
+    const tag = m.role === 'captain' ? el('span', { className: 'team-tag' }, 'Kapitan')
+      : m.status === 'invited' ? el('span', { className: 'team-tag soft' }, 'Dəvət olunub') : null;
     const act = cap && m.user_id !== uid
-      ? actBtnT(m.status === 'invited' ? 'Dəvəti ləğv et' : 'Çıxar', b => removeMember(m, b), m.status === 'invited' ? '' : 'danger')
+      ? actBtn(m.status === 'invited' ? 'Dəvəti ləğv et' : 'Çıxar', b => removeMember(m, b), m.status === 'invited' ? '' : 'danger')
       : null;
     return socialRow(who(m.user_id), tag, act);
   }));
@@ -505,8 +542,8 @@ function renderInviteHits() {
   const here = new Map(teams.members.filter(x => x.team_id === team?.id).map(x => [x.user_id, x]));
   $('#team-invite-results').replaceChildren(...inviteHits.map(p => {
     const m = here.get(p.id);
-    return socialRow(p, m ? el('span', { className: 'muted', textContent: m.status === 'active' ? 'Komandadadır' : 'Dəvət olunub' })
-      : actBtnT('Dəvət et', b => inviteMember(p, b), 'primary'));
+    return socialRow(p, m ? el('span', { className: 'team-tag' + (m.status === 'active' ? '' : ' soft'), textContent: m.status === 'active' ? 'Komandadadır' : 'Dəvət olunub' })
+      : actBtn('Dəvət et', b => inviteMember(p, b), 'primary'));
   }));
 }
 async function runInviteSearch() {
@@ -515,7 +552,7 @@ async function runInviteSearch() {
   if (q.length < 2 || !/^[a-z0-9_]+$/.test(q)) {
     inviteHits = [];
     renderInviteHits();
-    teamMsg(q && !/^[a-z0-9_]+$/.test(q) ? 'İstifadəçi adında yalnız kiçik latın hərfləri, rəqəm və _ olur.' : '');
+    inviteMsg(q && !/^[a-z0-9_]+$/.test(q) ? 'İstifadəçi adında yalnız kiçik latın hərfləri, rəqəm və _ olur.' : '');
     return;
   }
   try {
@@ -525,9 +562,9 @@ async function runInviteSearch() {
     if (seq !== inviteSeq) return;
     inviteHits = data.filter(p => p.username.startsWith(q));
     for (const p of inviteHits) social.people.set(p.id, p);
-    teamMsg(inviteHits.length ? '' : 'Belə istifadəçi tapılmadı.');
+    inviteMsg(inviteHits.length ? '' : 'Belə istifadəçi tapılmadı.');
     renderInviteHits();
-  } catch (err) { if (seq === inviteSeq) teamMsg(teamErrorText(err)); }
+  } catch (err) { if (seq === inviteSeq) inviteMsg(teamErrorText(err)); }
 }
 $('#team-invite-q').addEventListener('input', () => { clearTimeout(inviteTimer); inviteTimer = setTimeout(runInviteSearch, 300); });
 
@@ -537,9 +574,10 @@ async function inviteMember(p, btn) {
     const { error } = await sb.from('team_members').insert({ team_id: team.id, user_id: p.id });
     if (error) throw error;
     await loadTeams();
-    teamMsg(`@${p.username} dəvət olundu. Qəbul edəndən sonra komandada görünəcək.`, true);
-  } catch (err) { teamMsg(teamErrorText(err)); btn.disabled = false; }
+    inviteMsg(`@${p.username} dəvət olundu. Qəbul edəndən sonra komandada görünəcək.`, true);
+  } catch (err) { inviteMsg(teamErrorText(err)); btn.disabled = false; }
   renderTeam();
+  $('#team-invite-q').focus();
 }
 async function removeMember(m, btn) {
   const name = '@' + who(m.user_id).username;
@@ -550,8 +588,8 @@ async function removeMember(m, btn) {
     if (error) throw error;
     if (!data?.length) throw Object.assign(new Error('denied'), { code: '42501' });
     await loadTeams();
-    teamMsg(m.status === 'active' ? `${name} komandadan çıxarıldı.` : 'Dəvət ləğv edildi.', true);
-  } catch (err) { teamMsg(teamErrorText(err)); btn.disabled = false; }
+    toast(m.status === 'active' ? `${name} komandadan çıxarıldı.` : 'Dəvət ləğv edildi.');
+  } catch (err) { toast(teamErrorText(err), [], 6000); btn.disabled = false; }
   renderTeam();
 }
 $('#team-leave').addEventListener('click', async e => {
@@ -566,7 +604,7 @@ $('#team-leave').addEventListener('click', async e => {
     teamDialog.close();
     await openTeams();
     teamsMsg(`«${name}» komandasından çıxdın.`, true);
-  } catch (err) { teamMsg(teamErrorText(err)); }
+  } catch (err) { toast(teamErrorText(err), [], 6000); }
   btn.disabled = false;
 });
 
@@ -592,8 +630,7 @@ function teamSaver(type, row, done) {
     const teamId = team?.id, uid = account.user?.id;
     if (!teamId || !uid) return;
     submit.disabled = true;
-    msgEl.classList.remove('ok');
-    msgEl.textContent = 'Yazılır…';
+    setMsg(msgEl, 'Yazılır…');
     try {
       const d = teamData(data, type);
       await uploadTeamPics(d.images);
@@ -608,15 +645,16 @@ function teamSaver(type, row, done) {
         items.push({ ...data, id: newId(), type: 'fact', created: now, updated: now, visibility: 'private' });
         changed();
       }
-      msgEl.textContent = '';
+      setMsg(msgEl, '');
       dlg.close();
       done?.();
+      toast(row ? 'Dəyişiklik yazıldı.' : (type === 'fact' ? 'Fakt' : 'Sual') + ' komandaya əlavə olundu.');
       if (team?.id === teamId) {
-        teamMsg(row ? 'Dəyişiklik yazıldı.' : (type === 'fact' ? 'Fakt' : 'Sual') + ' komandaya əlavə olundu.', true);
         if (await loadTeam().catch(err => { teamMsg(teamErrorText(err)); return false; }) !== false) renderTeam();
+        if (row) teamRefocus(row.id);
       }
     } catch (err) {
-      msgEl.textContent = teamErrorText(err);
+      setMsg(msgEl, teamErrorText(err));
     }
     submit.disabled = false;
   };
@@ -626,20 +664,20 @@ function addTeamItem() {
   if (!team) return;
   const type = team.tab === 'question' ? 'question' : 'fact';
   if (type === 'fact') {
-    teamEditor = { title: 'Komandaya yeni fakt', mine: true, save: teamSaver('fact', null) };
+    teamEditor = { title: `${teamLabel()}: yeni fakt`, mine: true, save: teamSaver('fact', null) };
     openEditor(null, { type: 'fact', text: '' });
   } else {
-    teamEditor = { title: 'Komandaya yeni sual', save: teamSaver('question', null) };
+    teamEditor = { title: `${teamLabel()}: yeni sual`, save: teamSaver('question', null) };
     openQEditor(null, { qtype: 'nhn' });
   }
 }
 function editTeamItem(r) {
   const rec = { ...r.data, id: 'team:' + r.id, type: r.type, tags: r.data.tags || [], images: r.data.images || [] };
   if (r.type === 'fact') {
-    teamEditor = { title: 'Komanda faktı', save: teamSaver('fact', r) };
+    teamEditor = { title: `${teamLabel()}: fakt`, save: teamSaver('fact', r) };
     openEditor(rec);
   } else {
-    teamEditor = { title: 'Komanda sualı', save: teamSaver('question', r) };
+    teamEditor = { title: `${teamLabel()}: sual`, save: teamSaver('question', r) };
     openQEditor(rec);
   }
 }
@@ -651,10 +689,14 @@ async function deleteTeamItem(r, btn) {
     const { data, error } = await sb.from('team_items').delete().eq('id', r.id).select('id');
     if (error) throw error;
     if (!data?.length) throw Object.assign(new Error('denied'), { code: '42501' });
+    // The keyboard goes on to the next card (or back to the search when none is left).
+    const list = [...$('#team-list').children], at = list.findIndex(x => x.dataset.id === r.id);
+    const nextId = (list[at + 1] || list[at - 1])?.dataset.id;
     team.rows = team.rows.filter(x => x.id !== r.id);
-    teamMsg('Komandadan silindi.', true);
-  } catch (err) { teamMsg(teamErrorText(err)); btn.disabled = false; }
-  renderTeam();
+    toast('Komandadan silindi.');
+    renderTeam();
+    if (nextId) teamRefocus(nextId); else $('#team-q').focus();
+  } catch (err) { toast(teamErrorText(err), [], 6000); btn.disabled = false; }
 }
 
 // "Mənə əlavə et": a private copy with its pictures (copyShared, feed.js).
@@ -669,7 +711,7 @@ async function copyTeamItem(r, btn) {
   } catch (err) {
     btn.disabled = false;
     btn.replaceChildren(icon('plus'), ' Mənə əlavə et');
-    teamMsg('Əlavə olunmadı: ' + teamErrorText(err));
+    toast('Əlavə olunmadı: ' + teamErrorText(err), [], 6000);
   }
 }
 
@@ -688,11 +730,22 @@ async function openTeamSend(it) {
   teamSendDialog.open || teamSendDialog.showModal();
   try { await loadTeams(); } catch (err) { m.textContent = teamErrorText(err); }
   const mine = activeTeams();
+  // Where I already wrote this fact (same text), in any of my teams: the server finds it by the text's start.
+  const sentTo = new Set();
+  if (mine.length && it.text) {
+    try {
+      const { data, error } = await sb.from('team_items').select('team_id').eq('author', account.user.id).eq('type', 'fact')
+        .in('team_id', mine.map(t => t.id)).like('data->>text', likeEscape(it.text.slice(0, 300)) + '%').limit(100);
+      if (error) throw error;
+      for (const r of data) sentTo.add(r.team_id);
+    } catch { /* not knowing only hides the warning */ }
+  }
+  if (teamSendItem !== it || !teamSendDialog.open) return;
   $('#team-send-go').hidden = !mine.length;
   $('#team-send-teams').replaceChildren(...(mine.length ? mine.map(t => {
-    const sent = t.id === team?.id && team.rows.some(r => r.author === account.user?.id && r.data.text === it.text);
+    const sent = sentTo.has(t.id);
     return el('label', { className: 'send-friend' },
-      el('input', { type: 'checkbox', value: t.id, checked: mine.length === 1 }),
+      el('input', { type: 'checkbox', value: t.id, checked: mine.length === 1 && !sent }),
       el('span', { className: 'team-row-text' }, el('b', { textContent: t.name }),
         sent ? el('span', { className: 'badge-dup', textContent: 'Bu fakt artıq orada var' }) : null));
   }) : [el('p', { className: 'muted', textContent: 'Hələ heç bir komandada deyilsən.' })]));
@@ -752,7 +805,7 @@ async function loadAdminRows() {
   $('#count-team-requests').textContent = data.length ? `${data.length} gözləyir` : '';
   setTeamsAttention();
 }
-const reqMsg = (text, ok = false) => { const m = $('#team-req-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
+const reqMsg = (text, ok = false) => setMsg($('#team-req-msg'), text, ok);
 async function openTeamRequests() {
   $('#menu-sheet').open && $('#menu-sheet').close();
   reqMsg('Yüklənir…');
@@ -767,8 +820,8 @@ function renderTeamRequests() {
       el('div', { className: 'friend-meta' }, el('span', { className: 'muted' }, feedDate(r.created_at)))),
     el('p', { className: 'pick-answer' }, r.name),
     el('div', { className: 'friend-actions' },
-      actBtnT('Rədd et', b => decideRequest(r, 'declined', b)),
-      actBtnT('Təsdiq et', b => decideRequest(r, 'approved', b), 'primary')))));
+      actBtn('Rədd et', b => decideRequest(r, 'declined', b)),
+      actBtn('Təsdiq et', b => decideRequest(r, 'approved', b), 'primary')))));
   if (!teams.adminRows.length && !$('#team-req-msg').textContent)
     $('#team-req-admin').replaceChildren(el('p', { className: 'muted empty-note', textContent: 'Gözləyən sorğu yoxdur.' }));
 }

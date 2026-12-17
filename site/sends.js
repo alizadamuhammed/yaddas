@@ -24,7 +24,7 @@ function sendErrorText(err) {
   if (err?.code === '42501') return 'Göndərilmədi: bu istifadəçi artıq dostun deyil.';
   if (/already answered/.test(msg)) return 'Buna artıq cavab verilib.';
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
-  return 'Xəta: ' + (msg || 'naməlum');
+  return otherErrorText(err);
 }
 
 // A fact with an answer, or a question with answers, can be sent as a quiz.
@@ -156,7 +156,7 @@ async function updateInboxBadge() {
   } catch { /* offline or 007 not run: no badge */ }
 }
 
-const inboxMsg = (text, ok = false) => { const m = $('#inbox-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
+const inboxMsg = (text, ok = false) => setMsg($('#inbox-msg'), text, ok);
 const person = id => social.people.get(id) || { id, username: '…' };
 const sameText = (type, text) => { const t = fold(text || ''); return !!t && live().some(i => i.type === type && fold(i.text || '') === t); };
 
@@ -179,7 +179,7 @@ async function reloadInbox() {
 
 function renderInbox() {
   const me = account.user?.id;
-  for (const b of document.querySelectorAll('#inbox-dialog [data-itab]')) b.classList.toggle('on', b.dataset.itab === inbox.tab);
+  for (const b of document.querySelectorAll('#inbox-dialog [data-itab]')) { const on = b.dataset.itab === inbox.tab; b.classList.toggle('on', on); b.ariaPressed = String(on); }
   const list = $('#inbox-list');
   if (inbox.tab === 'in') {
     const rows = inbox.rows.filter(r => r.recipient === me && r.status === 'pending');

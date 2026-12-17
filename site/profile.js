@@ -90,7 +90,7 @@ function profileErrorText(err) {
   if (err?.code === '23514' && /avatar/.test(msg)) return 'Şəklin yolu qəbul olunmadı (supabase/003_profiles.sql işlədilməyib?).';
   if (err?.code === '42703' || err?.code === '42883' || err?.code === 'PGRST202') return 'Bazada profil hissəsi yoxdur (supabase/003_profiles.sql işlədilməyib).';
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
-  return 'Xəta: ' + (msg || 'naməlum');
+  return otherErrorText(err);
 }
 
 async function updateOwnProfile(patch) {

@@ -160,7 +160,7 @@ function setAccMode(mode) {
   if (mode !== accMode) accMsg('');   // a message stays while the mode stays (e.g. "Daxil oldunuz.")
   accMode = mode;
   accForm.querySelectorAll('[data-acc]').forEach(n => { n.hidden = !n.dataset.acc.split(' ').includes(mode); });
-  accForm.querySelectorAll('.seg [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  accForm.querySelectorAll('.seg [data-mode]').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.ariaPressed = String(on); });
   $('#acc-title').textContent = ACC_TITLES[mode];
   $('#acc-submit').textContent = ACC_SUBMIT[mode] || '';
   accForm.password.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';

@@ -35,7 +35,9 @@ Bu fayl bulud sessiyasında görülən işləri yeni Claude sessiyasına ötürm
    - SQL: `supabase/008_teams.sql` (admin `app_admins`-də id ilə, `muha`-dan bir dəfə tapılır; sorğular, komandalar, üzvlər, `team_items`, `team_plays`, şəkil icazəsi). Testlər: `supabase/test/90_teams_test.sql`.
    - Sayt: `site/teams.js`. Menyu "Komandalar" və admin üçün "Komanda sorğuları"; komanda pəncərəsi Faktlar | Suallar | Üzvlər. Fakt və sual redaktorları "komanda rejimində" işləyir (şəxsi sahələr gizlənir).
    - Sualın "Şərh"-i komandaya gedir (ağ siyahıya əlavə, yalnız suallar üçün). Silmə həqiqi silmədir (`deleted` sütunu yoxdur).
-   - SW `yaddas-online-v24`.
+   - `usta-tenqidci` yoxlamasından sonra düzəlişlər: kart altlığında düymələr bir blokdadır, mesajlar toast ilə çıxır, fokus itmir, gizli cavab düymədir, redaktorun başlığında komandanın adı var, "Komandaya göndər" təkrarı bütün komandalarda yoxlayır.
+   - Ortaq düzəlişlər: "Yüklənir…" artıq qırmızı deyil (`setMsg`), naməlum ingiliscə xəta göstərilmir (`otherErrorText`), sekmə düymələrində `aria-pressed` var.
+   - SW `yaddas-online-v25`.
 
 ## Hazırkı vəziyyət
 - Supabase-də 1 istifadəçi var (sahib), e-poçtu təsdiqlənib.

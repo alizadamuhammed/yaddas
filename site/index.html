@@ -58,6 +58,7 @@
     <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6"/><path d="m22 12.6-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-user-check" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
   </svg>
 
@@ -177,7 +178,7 @@
         <button class="menu-item" id="btn-feed" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span>Lent</span><span class="badge soft" id="count-feed"></span></button>
         <button class="menu-item" id="btn-inbox" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></span><span>Gələnlər</span><span class="badge soft" id="count-inbox"></span></button>
         <button class="menu-item" id="btn-teams" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span>Komandalar</span><span class="badge soft" id="count-teams"></span></button>
-        <button class="menu-item" id="btn-team-requests" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg></span><span>Komanda sorğuları</span><span class="badge soft" id="count-team-requests"></span></button>
+        <button class="menu-item" id="btn-team-requests" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user-check"/></svg></span><span>Komanda sorğuları</span><span class="badge soft" id="count-team-requests"></span></button>
         <button class="menu-item" id="btn-social" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span>Dostlar</span><span class="badge soft" id="count-social"></span></button>
         <button class="menu-item" id="btn-account-menu"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span id="account-menu-label">Hesab</span><span class="count" id="account-name"></span></button>
         <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ayarlar və yedək</span></button>
@@ -311,7 +312,7 @@
       <p id="q-team-msg" class="msg" role="status" data-team-only></p>
       <menu>
         <button type="button" id="btn-q-delete" class="danger" hidden data-personal>Sil</button>
-        <button type="button" id="btn-q-copy"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg> Kopyala</button>
+        <button type="button" id="btn-q-copy" data-personal><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg> Kopyala</button>
         <button type="button" id="btn-q-send" hidden data-personal><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> Dosta göndər</button>
         <span id="q-copy-msg" class="muted"></span>
         <span class="spacer"></span>
@@ -603,7 +604,7 @@
       <section id="teams-inv-box" hidden><h3 class="set-h">Dəvətlər</h3><div id="teams-inv" class="social-list"></div></section>
       <section><h3 class="set-h">Komandaların</h3>
         <div id="teams-list" class="team-list"></div>
-        <p id="teams-empty" class="muted" hidden>Hələ heç bir komandada deyilsən. Kapitan səni istifadəçi adınla dəvət edə bilər, ya da aşağıdan öz komandanı aç.</p>
+        <p id="teams-empty" class="muted" hidden></p>
       </section>
       <section class="team-open">
         <h3 class="set-h">Komanda aç</h3>
@@ -641,28 +642,30 @@
           </div>
           <button type="button" id="team-add" class="primary" aria-label="Yeni"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Yeni</span></button>
         </div>
-        <div class="list-bar">
+        <div id="team-bar" class="list-bar">
           <select id="team-author" class="chip" aria-label="Müəllif"></select>
           <select id="team-sort" class="chip" aria-label="Sıralama">
             <option value="new">Ən yeni</option>
             <option value="old">Ən köhnə</option>
             <option value="az">A–Z</option>
           </select>
-          <button type="button" id="team-unplayed" class="chip" aria-pressed="false">Oynamadıqlarım</button>
+        </div>
+        <div id="team-info-row" class="list-bar team-info-row">
+          <p id="team-info" class="muted small-note"></p>
           <span class="spacer"></span>
+          <button type="button" id="team-unplayed" class="chip" aria-pressed="false">Oynamadıqlarım</button>
           <button type="button" id="team-shuffle" class="icon-btn" title="Qarışdır" aria-label="Qarışdır"><svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
           <button type="button" id="team-answers" class="icon-btn" title="Cavabları göstər" aria-label="Cavabları göstər"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
         </div>
-        <p id="team-info" class="muted small-note"></p>
       </div>
       <p id="team-msg" class="msg" role="status"></p>
       <ul id="team-list" class="list"></ul>
       <section id="team-members" class="team-members" hidden>
         <div id="team-member-list" class="social-list"></div>
         <div id="team-invite-box" hidden>
-          <label class="social-search">Üzv dəvət et
-            <input type="search" id="team-invite-q" placeholder="istifadəçi adı, məs. ramazan" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
-          </label>
+          <h3 class="set-h" id="team-invite-h">Üzv dəvət et</h3>
+          <input type="search" id="team-invite-q" aria-labelledby="team-invite-h" placeholder="istifadəçi adı, məs. ramazan" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
+          <p id="team-invite-msg" class="msg" role="status"></p>
           <div id="team-invite-results" class="social-list"></div>
         </div>
         <div class="friend-actions"><button type="button" id="team-leave" class="danger small" hidden>Komandadan çıx</button></div>

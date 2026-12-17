@@ -189,6 +189,21 @@ function toast(text, actions = [], ms = 4000) {
   return box;
 }
 
+// A status line: an error (red), "ok" (green), or work under way ("Yüklənir…", "Yazılır…": muted, not an error).
+function setMsg(m, text, ok = false) {
+  m.textContent = text;
+  m.classList.toggle('ok', ok);
+  m.classList.toggle('busy', !ok && /…$/.test(text));
+}
+// The last line of the *ErrorText helpers: the server and the browser speak English, so their words are not shown;
+// our own messages (Azerbaijani) are. The original goes to the console for whoever debugs it.
+function otherErrorText(err) {
+  const msg = String(err?.message || err || '');
+  if (/[əğıçşöüƏĞİÇŞÖÜ]/.test(msg)) return msg;
+  console.warn(err);
+  return 'Xəta baş verdi' + (err?.code ? ` (kod ${err.code})` : '') + '. Yenidən cəhd et.';
+}
+
 // Dates in Azerbaijani (browsers often lack the month names).
 const AZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
 const AZ_DAYS = ['bazar', 'bazar ertəsi', 'çərşənbə axşamı', 'çərşənbə', 'cümə axşamı', 'cümə', 'şənbə'];

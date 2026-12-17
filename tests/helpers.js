@@ -28,6 +28,12 @@ function filterRows(list, q, cols) {
   for (const c of cols) {
     const v = q.get(c);
     if (v == null) continue;
+    // A JSON field ("data->>text") is read from inside its column.
+    if (c.includes('->>')) {
+      const [col, key] = c.split('->>');
+      list = filterRows(list.map(r => ({ r, json: r[col]?.[key] ?? null })), new URLSearchParams({ json: v }), ['json']).map(x => x.r);
+      continue;
+    }
     const dot = v.indexOf('.'), op = v.slice(0, dot), val = v.slice(dot + 1);
     if (op === 'eq') list = list.filter(r => String(r[c]) === val);
     else if (op === 'neq') list = list.filter(r => String(r[c]) !== val);
@@ -356,7 +362,7 @@ function fakeSupabase(opts = {}) {
         }
       }
       if (p === '/rest/v1/team_items') {
-        const seen = () => gt(filterRows(state.teamItems.filter(r => isMember(r.team_id)), q, ['id', 'team_id', 'author', 'type']), 'created_at');
+        const seen = () => gt(filterRows(state.teamItems.filter(r => isMember(r.team_id)), q, ['id', 'team_id', 'author', 'type', 'data->>text']), 'created_at');
         if (m === 'GET') return json(route, 200, page(seen()).map(pick));
         if (m === 'POST') {
           if (!keysOnly(body, ['id', 'team_id', 'type', 'data'])) return noGrant();

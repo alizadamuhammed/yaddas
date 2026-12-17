@@ -328,6 +328,7 @@ dialog form label.inline select { width: auto; }
 .msg { color: var(--danger); font-size: var(--fs-sm); }
 .msg:empty { display: none; }
 .msg.ok { color: var(--used); }
+.msg.busy { color: var(--muted); }   /* "Yüklənir…": work under way, not an error */
 #form .row, #ocr-dialog .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 #form .row > label { flex: 1; }
 #form .row > label.narrow { flex: 0 0 90px; }
@@ -784,9 +785,9 @@ dialog .toast { position: absolute; top: 70px; bottom: auto; }   /* in a sheet: 
 .send-friend .profile-card { flex: 1; }
 #send-quiz-row { align-items: flex-start; }
 #send-quiz-row input { margin-top: 3px; }
-#inbox-dialog { display: none; width: min(760px, 100%); padding: 0; }
-#inbox-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
-#inbox-dialog .view-main { display: grid; gap: 10px; align-content: start; }
+#inbox-dialog, #teams-dialog, #team-dialog, #team-req-dialog { display: none; width: min(760px, 100%); padding: 0; }
+#inbox-dialog[open], #teams-dialog[open], #team-dialog[open], #team-req-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
+#inbox-dialog .view-main, #team-req-dialog .view-main { display: grid; gap: 10px; align-content: start; }
 .inbox-group { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .inbox-group:last-child { border-bottom: 0; }
 .send-message { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--r-sm) var(--r-sm) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -804,56 +805,80 @@ dialog .toast { position: absolute; top: 70px; bottom: auto; }   /* in a sheet: 
 /* The editors in team mode: my own fields (note, star, who sees it, status...) stay out of a team record. */
 #form[data-team] [data-personal], #q-form[data-team] [data-personal],
 #form:not([data-team]) [data-team-only], #q-form:not([data-team]) [data-team-only] { display: none; }
-#teams-dialog, #team-dialog, #team-req-dialog { display: none; width: min(760px, 100%); padding: 0; }
-#teams-dialog[open], #team-dialog[open], #team-req-dialog[open] { display: flex; flex-direction: column; max-height: 94vh; height: 94vh; }
-#team-req-dialog .view-main { display: grid; gap: 10px; align-content: start; }
-.teams-main { display: grid; gap: 18px; align-content: start; }
+.teams-main { display: grid; gap: 22px; align-content: start; }
 .teams-main section { display: grid; gap: 8px; }
-.teams-main .set-h { margin: 0; }
+.teams-main .set-h, .teams-main p { margin: 0; }
 .team-list { display: grid; gap: 8px; }
+.team-list:empty { display: none; }
 .team-row {
   display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 64px;
   padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); text-align: left;
 }
 .team-row:hover { border-color: var(--accent); }
 .team-row > .ic:last-child { color: var(--muted); flex: none; }
-.team-badge { flex: none; width: 40px; height: 40px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+/* The first letter of the team's name. */
+.team-badge {
+  flex: none; width: 40px; height: 40px; border-radius: var(--r-md); display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: var(--fs-lg); line-height: 1;
+}
 .team-row-text, .team-invite-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.team-row-text b, .team-invite-text b { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-row-text b { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-invite-text b { font-size: var(--fs-md); overflow-wrap: anywhere; }   /* read the whole name before joining */
 .team-row-text .muted, .team-invite-text .muted { font-size: var(--fs-sm); }
 .team-invite { padding: 8px 0; }
+/* Small marks: one size everywhere. "Yeni" stands out; a role is only a label. */
+.team-tag {
+  flex: none; display: inline-block; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600;
+  line-height: 1.6; white-space: nowrap; border: 1px solid var(--line); color: var(--muted);
+}
+.team-tag.new { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.team-tag.soft { border-style: dashed; font-weight: 400; }
+.social-row .acts .team-tag { align-self: center; }
 #team-req-form { display: flex; gap: 8px; padding: 0; }
 #team-req-form input { flex: 1; min-width: 0; }
 #team-req-form button { flex: none; }
-.team-req-list { display: grid; gap: 4px; }
-.team-req { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.team-req.approved > span:nth-of-type(1) { color: var(--used); font-weight: 600; }
-.team-req.declined > span:nth-of-type(1) { color: var(--danger); }
+.team-req-list { display: grid; gap: 6px; }
+.team-req { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.team-req-status { padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600; border: 1px solid var(--line); color: var(--muted); }
+.team-req.pending .team-req-status { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.team-req.approved .team-req-status { color: var(--used); border-color: var(--used); }
+.team-req.declined .team-req-status { color: var(--danger); }
 .team-main { display: grid; gap: 10px; align-content: start; }
-.team-search { display: flex; gap: 8px; }
-.team-tools .list-bar { flex-wrap: wrap; margin: 8px 0 0; }
-.team-tools .list-bar select.chip { max-width: 12em; }
-#team-info { margin: 6px 0 0; }
+/* Search and "+"; the two filters share the next line; then the count with the list's switches on its right. */
+.team-search { display: flex; gap: 8px; align-items: center; }
+.team-search .search-box { min-width: 0; }
+.team-tools .list-bar { margin: 8px 0 0; }
+#team-bar select.chip { flex: 1 1 0; min-width: 0; max-width: 16em; }
+.team-info-row { gap: 4px; }
+.team-info-row .icon-btn { padding: 4px 8px; }
+#team-info { margin: 0; }
 .seg-n { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: .75; }
 .team-item { padding-right: 16px; cursor: default; }
 .team-item.fact:has(.hidden-answer) { cursor: pointer; }
+.team-item:focus { outline: none; }
+.team-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.title.hidden-answer { border-color: transparent; padding: 2px 14px; }
 .team-item.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .team-item .pick-pics { margin-top: 8px; }
 .team-item .pick-pics img { height: 120px; }
 .team-item .pick-pics img.loading { width: 120px; background: var(--accent-soft); }
 .team-foot {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px;
-  border-top: 1px solid var(--line); font-size: var(--fs-sm);
+  display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: var(--fs-sm);
 }
-.team-foot .spacer { flex: 1; }
+.team-foot-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.team-foot-acts { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .team-foot .icon-btn { padding: 4px 8px; }
+.team-have { color: var(--used); font-weight: 600; padding: 0 6px; }
 .team-author { font-weight: 600; color: var(--accent); }
 .icon-btn.danger-ic { color: var(--danger); }
 .team-play { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .play-btn.on { background: var(--used-soft); border-color: var(--used); color: var(--used); font-weight: 600; }
 .team-played { font-size: var(--fs-sm); }
-.team-members { display: grid; gap: 14px; }
+.team-members { display: grid; gap: 18px; }
 #team-invite-box { display: grid; gap: 8px; }
+#team-invite-box .set-h { margin: 0; }
+#team-invite-q { min-height: var(--tap); }
 #team-send-dialog { width: min(460px, 100%); }
 #team-send-form { display: grid; gap: 12px; }
 #team-send-teams .badge-dup { font-size: var(--fs-xs); }

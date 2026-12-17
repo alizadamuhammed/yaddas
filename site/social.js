@@ -20,7 +20,7 @@ function socialErrorText(err) {
   if (err?.code === '23505') return 'Bu istifadəçi ilə artıq sorğu və ya dostluq var.';
   if (err?.code === '23503') return 'Bu istifadəçi artıq yoxdur (hesabı silinib).';
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
-  return 'Xəta: ' + (msg || 'naməlum');
+  return otherErrorText(err);
 }
 const socialMsg = (text, ok = false) => { const m = $('#social-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
 
