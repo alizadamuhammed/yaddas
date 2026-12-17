@@ -423,6 +423,8 @@ function render() {
   $('#filter-count').hidden = !nFilters;
   $('#btn-filter').classList.toggle('on', nFilters > 0 || state.sort !== 'new');
   $('#btn-filter-show').textContent = `${rows.length} nəticəni göstər`;
+  $('#btn-filter-delete').hidden = state.type !== 'fact' || !rows.length;
+  $('#filter-delete-label').textContent = filtering ? `Göstərilən ${rows.length} faktı sil` : `Bütün faktları sil (${rows.length})`;
   empty.hidden = rows.length > 0;
   empty.textContent = total === 0
     ? ({ fact: 'Hələ fakt yoxdur. “+” ilə ilkini əlavə et.', quote: 'Hələ material yoxdur. Kitabdan bir parça əlavə et.',
@@ -698,12 +700,15 @@ dialog.addEventListener('close', () => { teamEditor = null; form.removeAttribute
 $('#btn-delete').addEventListener('click', () => {
   const cur = byId(editingId);
   if (!cur || !confirm('Bu qeyd silinsin?')) return;
-  // Keep only a tombstone so other devices learn about the deletion.
-  for (const k of Object.keys(cur)) if (!['id', 'type', 'created'].includes(k)) delete cur[k];
-  Object.assign(cur, { deleted: true, text: '', tags: [], updated: Date.now() });
+  tombstone(cur);
   dialog.close();
   changed();
 });
+// Keep only a tombstone so other devices learn about the deletion.
+function tombstone(cur) {
+  for (const k of Object.keys(cur)) if (!['id', 'type', 'created'].includes(k)) delete cur[k];
+  Object.assign(cur, { deleted: true, text: '', tags: [], updated: Date.now() });
+}
 
 // ---------- Duplicate warning ----------
 const words3 = s => new Set(fold(s).split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3));
@@ -1015,6 +1020,17 @@ const filterSheet = $('#filter-sheet');
 $('#btn-filter').addEventListener('click', () => { render(); filterSheet.showModal(); });
 $('#btn-filter-close').addEventListener('click', () => filterSheet.close());
 $('#btn-filter-show').addEventListener('click', () => filterSheet.close());
+// Deletes the facts the filter shows (all facts without a filter), after two questions.
+$('#btn-filter-delete').addEventListener('click', () => {
+  const rows = filtered().filter(it => it.type === 'fact');
+  if (!rows.length) return;
+  if (!confirm(`${rows.length} fakt silinsin?`)) return;
+  if (!confirm(`Əminsən? ${rows.length} fakt bütün cihazlarından silinəcək və geri qaytarılmayacaq.`)) return;
+  for (const it of rows) tombstone(it);
+  filterSheet.close();
+  changed();
+  toast(`${rows.length} fakt silindi.`);
+});
 $('#btn-filter-clear').addEventListener('click', () => {
   Object.assign(state, { source: null, star: false, used: 'all', qtype: 'all', qstatus: 'all', sort: 'new', view: 'list' });
   state.tags.clear();
@@ -1072,13 +1088,27 @@ $('#file-import').addEventListener('change', async e => {
   e.target.value = '';
   if (!file) return;
   try {
-    const incoming = JSON.parse(await file.text()).items;
+    let incoming = JSON.parse(await file.text()).items;
     if (!Array.isArray(incoming)) throw new Error('format');
+    // A hand-written file may have no id or dates: each such record becomes a new one.
+    const now = Date.now();
+    incoming = incoming.map((it, i) => (it && typeof it === 'object' ? { created: now - i, updated: now, ...it, id: it.id || newId() } : it));
     const before = live().length;
     items = mergeItems(items, incoming);
     changed();
     alert(`Bərpa olundu. Qeyd sayı: ${before} → ${live().length}.`);
   } catch {
-    alert('Bu fayl oxunmadı. “Yedəyi endir” ilə alınmış JSON faylını seç.');
+    alert('Bu fayl oxunmadı. “Yedəyi endir” ilə alınmış və ya nümunəyə uyğun JSON faylını seç.');
   }
+});
+
+const SAMPLE_JSON = JSON.stringify({ items: [
+  { type: 'fact', text: '"Salam" sözü ərəbcə "sülh, əmin-amanlıq" deməkdir', answer: 'Salam', tags: ['etimologiya'] },
+  { type: 'fact', text: 'Nobel mükafatını iki fərqli elm sahəsində alan yeganə insan Mariya Küridir', answer: 'Mariya Küri', tags: ['elm'] },
+  { type: 'quote', text: 'Kitabdan parça', source: 'Kitabın adı', author: 'Müəllif', page: '112', tags: [] },
+  { type: 'question', qtype: 'nhn', text: 'Sualın mətni', answer: 'Cavab', comment: '', sources: '', status: 'idea', tags: [] },
+] }, null, 2);
+$('#btn-sample').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(SAMPLE_JSON); toast('Nümunə kopyalandı. Lazımsız qeydləri sil, öz faktlarını yaz.'); }
+  catch { prompt('Kopyala:', SAMPLE_JSON); }
 });
