@@ -193,6 +193,7 @@
         <button class="menu-item" id="btn-inbox" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-inbox"/></svg></span><span>Gələnlər</span><span class="badge soft" id="count-inbox"></span></button>
         <button class="menu-item" id="btn-teams" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span>Komandalar</span><span class="badge soft" id="count-teams"></span></button>
         <button class="menu-item" id="btn-team-requests" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user-check"/></svg></span><span>Komanda sorğuları</span><span class="badge soft" id="count-team-requests"></span></button>
+        <button class="menu-item" id="btn-admin-profiles" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span>Profillər</span></button>
         <button class="menu-item" id="btn-social" hidden><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span>Dostlar</span><span class="badge soft" id="count-social"></span></button>
         <button class="menu-item" id="btn-account-menu"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span id="account-menu-label">Hesab</span><span class="count" id="account-name"></span></button>
         <button class="menu-item" data-go="settings" id="btn-settings"><span class="mi"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span>Ayarlar və yedək</span></button>
@@ -722,6 +723,23 @@
     </form>
   </dialog>
 
+  <dialog id="aprof-dialog">
+    <div class="view-head pick-head">
+      <button type="button" id="aprof-back" class="icon-btn" aria-label="Profillər" title="Profillər" hidden><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+      <div class="pick-title"><b id="aprof-title">Profillər</b><span id="aprof-sub" class="muted"></span></div>
+      <span class="spacer"></span>
+      <button type="button" id="aprof-close" class="icon-btn" aria-label="Bağla" title="Bağla"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="view-main">
+      <div class="search-box">
+        <svg class="ic search-ico" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" id="aprof-q" autocomplete="off" aria-label="Axtar">
+      </div>
+      <p id="aprof-msg" class="msg" role="status"></p>
+      <div id="aprof-list" class="aprof-list"></div>
+    </div>
+  </dialog>
+
   <dialog id="team-req-dialog">
     <div class="view-head pick-head">
       <div class="pick-title"><b>Komanda sorğuları</b></div>
@@ -837,6 +855,7 @@
   <script src="sends.js"></script>
   <script src="teams.js"></script>
   <script src="select.js"></script>
+  <script src="admin.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

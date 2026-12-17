@@ -49,7 +49,8 @@ Bu fayl bulud sessiyasında görülən işləri yeni Claude sessiyasına ötürm
 ## Gözləyən işlər
 - [ ] `supabase/007_sends.sql`-i real bazada SQL Editor-da işlət (dosta göndər, Gələnlər, Sına). Sayt kodu `sends.js`-dədir, dizayn: `docs/superpowers/specs/2026-12-16-dosta-gonder-design.md`.
 - [x] `supabase/008_teams.sql` real bazada işlədilib, komandalar `main`-dədir (SW v25).
-- [ ] `supabase/009_admin_teams.sql`-i real bazada işlət: admin bütün komandalara baxır (yalnız oxumaq). Sonra sayt (SW v26) push edilir.
+- [x] `supabase/009_admin_teams.sql` real bazada işlədilib (SW v26).
+- [ ] `supabase/010_admin_profiles.sql`-i real bazada işlət: admin menyuda "Profillər" (hamının siyahısı, hər istifadəçinin faktları, gizlilər də, yalnız oxumaq). Sonra sayt (SW v29) push edilir.
 - (köhnə qeyd) `supabase/008_teams.sql`-i real bazada SQL Editor-da işlət (007-dən sonra). Ondan əvvəl `muha` hesabı olmalıdır: fayl admini həmin adın id-si ilə yazır (ad tapılmasa NOTICE verir, admin yazılmır; hesab açılandan sonra faylı yenidən işlət). Sonra `claude/wonderful-newton-in2rku` qolunu `main`-ə birləşdir: `main` saytı dərhal yeniləyir.
 - [ ] İstifadəçinin məlumatı hesaba köçəndən sonra Supabase-də `items` sayını yoxla.
 - [x] Köhnə "GitHub sinxron" və "GitHub ilə dostlar" üsullarını sil (yuxarıda 7-ci bənd).

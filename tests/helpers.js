@@ -276,12 +276,22 @@ function fakeSupabase(opts = {}) {
     // 008_teams.sql: the admin decides on requests; members read their team; the captain invites,
     // the invited user accepts; members add records (a whitelisted copy), the author edits, the author
     // or the captain deletes; "Oynadım" in my own name only.
-    if (p === '/rest/v1/rpc/is_admin' || p.startsWith('/rest/v1/team')) {
+    if (p === '/rest/v1/rpc/is_admin' || p.startsWith('/rest/v1/rpc/admin_') || p.startsWith('/rest/v1/team')) {
       const hit = byToken(req.headers().authorization);
       if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
       if (state.noTeams) return err(route, 404, p.includes('/rpc/') ? 'PGRST202' : 'PGRST205', 'Could not find ' + p + ' in the schema cache');
       const uid = hit[1].id, q = url.searchParams, m = req.method();
       if (p === '/rest/v1/rpc/is_admin') return json(route, 200, state.admins.has(uid));
+      // 010_admin_profiles.sql: only the admin; every profile with its live fact count, one user's facts.
+      if (p === '/rest/v1/rpc/admin_profiles' || p === '/rest/v1/rpc/admin_user_facts') {
+        if (!state.admins.has(uid)) return err(route, 403, '42501', 'only the admin');
+        const facts = owner => [...state.rows.values()].filter(r => r.owner === owner && r.type === 'fact' && !r.deleted);
+        if (p.endsWith('admin_user_facts')) return json(route, 200, facts(body.target).sort((a, b) => b.updated - a.updated).map(r => ({ id: r.id, data: r.data, updated: r.updated })));
+        const needle = (body.q || '').toLowerCase();
+        return json(route, 200, [...state.users.values()].map(u => ({ ...profileOf(u), facts: facts(u.id).length }))
+          .filter(x => !needle || x.username.includes(needle) || (x.display_name || '').toLowerCase().includes(needle))
+          .sort((x, y) => x.username.localeCompare(y.username)));
+      }
       const isMember = t => state.teamMembers.some(x => x.team_id === t && x.user_id === uid && x.status === 'active');
       // 009: the admin reads every team (GET only; writing stays as for anyone else).
       const reads = t => isMember(t) || (m === 'GET' && state.admins.has(uid));

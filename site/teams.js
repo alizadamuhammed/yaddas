@@ -813,6 +813,7 @@ async function checkAdmin() {
   if (account.user?.id !== uid) return;
   teams.admin = admin;
   $('#btn-team-requests').hidden = !admin;
+  $('#btn-admin-profiles').hidden = !admin;
   if (teamsDialog.open) renderTeams();
   if (admin) await loadAdminRows().catch(() => {});
   else { teams.adminRows = []; setTeamsAttention(); }
@@ -901,6 +902,8 @@ accountListeners.push(({ user }) => {
     team = null;
     inviteHits = [];
     $('#btn-team-requests').hidden = true;
+    $('#btn-admin-profiles').hidden = true;
+    if ($('#aprof-dialog').open) $('#aprof-dialog').close();
     $('#count-teams').textContent = $('#count-team-requests').textContent = '';
     for (const d of [teamsDialog, teamDialog, teamSendDialog, teamReqDialog]) if (d.open) d.close();
     setTeamsAttention();

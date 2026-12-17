@@ -912,3 +912,11 @@ body.selecting .item.sel::after {
 #btn-select.on { color: var(--accent); }
 .sel-tag-have { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
 .sel-tag-have .tag .ic { width: 14px; height: 14px; }
+
+/* ---------- Admin: Profillər ---------- */
+.aprof-list { margin-top: 6px; }
+.aprof-row { width: 100%; min-height: var(--tap); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  justify-content: flex-start; text-align: left; color: inherit; padding: 8px 2px; }
+.aprof-row:hover { background: var(--accent-soft); }
+.aprof-row > .muted { font-size: var(--fs-sm); white-space: nowrap; }
+.aprof-list .list { margin-top: 4px; }
