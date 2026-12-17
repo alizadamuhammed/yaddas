@@ -2,7 +2,7 @@
 // Friends with an online account (stage 4, supabase/004_friends.sql): search by username,
 // requests (sent, received), accept / decline, the friends list, ending a friendship.
 
-const socialDialog = $('#social-dialog');
+const socialDialog = $('#people-dialog');
 // rows: friendships the server shows me; people: id -> profile row
 let social = { rows: [], people: new Map(), loaded: false, uid: null };
 
@@ -22,7 +22,7 @@ function socialErrorText(err) {
   if (err?.status === 401 || /jwt/i.test(msg)) return 'Sessiyanın vaxtı bitib: yenidən daxil ol.';
   return otherErrorText(err);
 }
-const socialMsg = (text, ok = false) => { const m = $('#social-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
+const socialMsg = (text, ok = false) => { const m = $('#people-msg'); m.textContent = text; m.classList.toggle('ok', ok); };
 
 // ---------- Loading ----------
 async function loadSocial() {
@@ -50,7 +50,7 @@ function updateSocialBadge() {
 
 // ---------- Drawing ----------
 function socialRow(p, ...acts) {
-  return el('div', { className: 'social-row' }, profileCard(p, { size: 44 }), el('div', { className: 'acts' }, ...acts.filter(Boolean)));
+  return el('div', { className: 'people-row' }, profileCard(p, { size: 44 }), el('div', { className: 'acts' }, ...acts.filter(Boolean)));
 }
 const actBtn = (text, fn, cls = '') => el('button', { type: 'button', className: cls, textContent: text, onclick: e => fn(e.currentTarget) });
 
@@ -61,17 +61,17 @@ function renderSocial() {
   const outgoing = social.rows.filter(r => r.status === 'pending' && r.requester === me);
   const friendsNow = social.rows.filter(r => r.status === 'accepted')
     .sort((a, b) => person(otherOf(a)).username.localeCompare(person(otherOf(b)).username));
-  $('#social-in').replaceChildren(...incoming.map(r => socialRow(person(r.requester),
+  $('#people-in').replaceChildren(...incoming.map(r => socialRow(person(r.requester),
     actBtn('Qəbul et', b => socialAct(b, 'accept', r.requester), 'primary'),
     actBtn('İmtina', b => socialAct(b, 'remove', r.requester)))));
-  $('#social-out').replaceChildren(...outgoing.map(r => socialRow(person(r.addressee),
+  $('#people-out').replaceChildren(...outgoing.map(r => socialRow(person(r.addressee),
     actBtn('Ləğv et', b => socialAct(b, 'remove', r.addressee)))));
-  $('#social-friends').replaceChildren(...friendsNow.map(r => socialRow(person(otherOf(r)),
+  $('#people-friends').replaceChildren(...friendsNow.map(r => socialRow(person(otherOf(r)),
     actBtn('Dostluğu bitir', b => socialAct(b, 'end', otherOf(r)), 'danger'))));
-  $('#social-in-box').hidden = !incoming.length;
-  $('#social-out-box').hidden = !outgoing.length;
-  $('#social-count').textContent = friendsNow.length ? `(${friendsNow.length})` : '';
-  $('#social-empty').hidden = !social.loaded || friendsNow.length > 0;
+  $('#people-in-box').hidden = !incoming.length;
+  $('#people-out-box').hidden = !outgoing.length;
+  $('#people-count').textContent = friendsNow.length ? `(${friendsNow.length})` : '';
+  $('#people-empty').hidden = !social.loaded || friendsNow.length > 0;
   renderSearch();
 }
 
@@ -86,14 +86,14 @@ function searchActs(p) {
 
 let searchHits = [];
 function renderSearch() {
-  $('#social-results').replaceChildren(...searchHits.map(p => socialRow(p, searchActs(p))));
+  $('#people-results').replaceChildren(...searchHits.map(p => socialRow(p, searchActs(p))));
 }
 
 // Prefix search on usernames (profiles are readable by every signed-in user).
 let searchTimer = null, searchSeq = 0;
 const likeEscape = s => s.replace(/[\\%_]/g, '\\$&');
 async function runSearch() {
-  const q = $('#social-q').value.trim().replace(/^@/, '').toLowerCase();
+  const q = $('#people-q').value.trim().replace(/^@/, '').toLowerCase();
   const seq = ++searchSeq;
   if (q.length < 2 || !/^[a-z0-9_]+$/.test(q)) {
     searchHits = [];
@@ -111,12 +111,12 @@ async function runSearch() {
     for (const p of searchHits) social.people.set(p.id, p);
     socialMsg(searchHits.length ? '' : 'Belə istifadəçi tapılmadı.');
     renderSearch();
-    $('#social-results').dataset.q = q;   // which search the list shows
+    $('#people-results').dataset.q = q;   // which search the list shows
   } catch (err) {
     if (seq === searchSeq) socialMsg(socialErrorText(err));
   }
 }
-$('#social-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); });
+$('#people-q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); });
 
 // ---------- Actions ----------
 async function socialAct(btn, kind, other) {
@@ -154,15 +154,15 @@ async function openSocial() {
   try { await loadSocial(); renderSocial(); } catch (err) { socialMsg(socialErrorText(err)); }
 }
 $('#btn-social').addEventListener('click', openSocial);
-$('#social-close').addEventListener('click', () => socialDialog.close());
-$('#social-refresh').addEventListener('click', openSocial);
+$('#people-close').addEventListener('click', () => socialDialog.close());
+$('#people-refresh').addEventListener('click', openSocial);
 
 accountListeners.push(({ user }) => {
   const uid = user?.id || null;
   if (social.uid !== uid) {
     social = { rows: [], people: new Map(), loaded: false, uid };
     searchHits = [];
-    $('#social-q').value = '';
+    $('#people-q').value = '';
     if (socialDialog.open) socialDialog.close();
   }
   $('#btn-social').hidden = !uid;   // friends need an account

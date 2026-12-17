@@ -17,10 +17,10 @@ test('dostun yeni adı pəncərə yenidən açılanda görünür', async () => {
   const D = await device(supa);
   await signIn(D.page, 'a@example.com');
   await D.page.evaluate(() => openSocial());
-  await D.page.waitForFunction(() => document.querySelector('#social-friends .pc-name')?.textContent === 'bahar');
+  await D.page.waitForFunction(() => document.querySelector('#people-friends .pc-name')?.textContent === 'bahar');
   supa.state.users.get('b@example.com').profile.display_name = 'Bahar Yeni';
-  await D.page.click('#social-refresh');
-  await D.page.waitForFunction(() => document.querySelector('#social-friends .pc-name')?.textContent === 'Bahar Yeni');
+  await D.page.click('#people-refresh');
+  await D.page.waitForFunction(() => document.querySelector('#people-friends .pc-name')?.textContent === 'Bahar Yeni');
   assert.equal(await D.page.evaluate(() => socialErrorText({ code: '23503', message: 'insert or update on table "friendships" violates foreign key constraint' })),
     'Bu istifadəçi artıq yoxdur (hesabı silinib).');
 });

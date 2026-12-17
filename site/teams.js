@@ -155,7 +155,7 @@ function renderTeams() {
   $('#teams-inv-box').hidden = !invites.length;
   $('#teams-inv').replaceChildren(...invites.map(inv => {
     const t = teams.list.find(x => x.id === inv.team_id);
-    return el('div', { className: 'social-row team-invite' },
+    return el('div', { className: 'people-row team-invite' },
       el('div', { className: 'team-invite-text' },
         el('b', { textContent: t?.name || 'Komanda' }),
         el('span', { className: 'muted' }, `${whoName(inv.invited_by || t?.captain)} səni komandaya dəvət edir`)),

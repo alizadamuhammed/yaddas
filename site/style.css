@@ -700,13 +700,13 @@ button.profile-card { width: 100%; background: var(--card); }
 #acc-uname-hint.good { color: var(--used); }
 
 /* Friends (stage 4) */
-.social-main { display: grid; gap: 10px; align-content: start; }
-.social-search { display: grid; gap: 4px; }
-.social-list { display: grid; gap: 6px; }
-.social-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.social-row .profile-card { flex: 1; min-width: 0; }
-.social-row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.social-row .acts button { font-size: var(--fs-sm); padding: 6px 10px; }
+.people-main { display: grid; gap: 10px; align-content: start; }
+.people-search { display: grid; gap: 4px; }
+.people-list { display: grid; gap: 6px; }
+.people-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.people-row .profile-card { flex: 1; min-width: 0; }
+.people-row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.people-row .acts button { font-size: var(--fs-sm); padding: 6px 10px; }
 .menu-item.secondary { opacity: .75; font-size: var(--fs-sm); }
 
 /* Sharing and the feed (stage 5) */
@@ -832,7 +832,7 @@ dialog .toast { position: absolute; top: 70px; bottom: auto; }   /* in a sheet: 
 }
 .team-tag.new { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .team-tag.soft { border-style: dashed; font-weight: 400; }
-.social-row .acts .team-tag { align-self: center; }
+.people-row .acts .team-tag { align-self: center; }
 #team-req-form { display: flex; gap: 8px; padding: 0; }
 #team-req-form input { flex: 1; min-width: 0; }
 #team-req-form button { flex: none; }

@@ -74,7 +74,7 @@ test('sorğu → admin təsdiqi → kapitan dəvət edir → üzv qəbul edir; a
   assert.match(await K.page.textContent('#team-sub'), /Kapitansan · 1 üzv/);
   await K.page.click('[data-ttab=members]');
   await K.page.fill('#team-invite-q', 'ram');
-  await K.page.locator('#team-invite-results .social-row', { hasText: '@ramazan' }).getByRole('button', { name: 'Dəvət et' }).click();
+  await K.page.locator('#team-invite-results .people-row', { hasText: '@ramazan' }).getByRole('button', { name: 'Dəvət et' }).click();
   await K.page.waitForFunction(() => /@ramazan dəvət olundu/.test($('#team-invite-msg').textContent) && /Dəvət olunub/.test($('#team-member-list').textContent));
   assert.deepEqual(supa.state.teamMembers.find(x => x.user_id === ur), { ...supa.state.teamMembers.find(x => x.user_id === ur), status: 'invited', role: 'member' });
   assert.match(await K.page.textContent('#team-member-list'), /Dəvət olunub/);

@@ -58,7 +58,7 @@ function renderAprof() {
   $('#aprof-q').placeholder = u ? 'Faktlarda axtar…' : 'Ad və ya istifadəçi adı…';
   const box = $('#aprof-list');
   if (!u) {
-    box.replaceChildren(...aprof.list.map(p => el('button', { type: 'button', className: 'social-row aprof-row', onclick: () => openAprofUser(p) },
+    box.replaceChildren(...aprof.list.map(p => el('button', { type: 'button', className: 'people-row aprof-row', onclick: () => openAprofUser(p) },
       profileCard(p, { size: 44 }),
       el('span', { className: 'muted', textContent: `${p.facts} fakt` }), icon('chevron-right'))));
     return;
