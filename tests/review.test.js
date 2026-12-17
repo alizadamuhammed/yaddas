@@ -113,16 +113,11 @@ test('təkrar sualı: redaktorda sahə yoxdur; paketdən gələn sual təkrarda 
   assert.match(await page.locator('#review .card-text').innerText(), /qayadan asılı/);
   await page.evaluate(() => endReview());
 
-  // Without a prompt: the text, with the answer hidden; whole after the answer.
+  // Without a prompt: the text as it is, nothing hidden.
   await page.evaluate(id => startReview([byId(id)]), plain.id);
-  assert.equal(await page.locator('#review .card-q').innerText(), 'İngilis yazıçısı ___ "Qaranlıq Cud"dan sonra yalnız şeir yazıb.');
-  await page.click('#review .card');
-  await page.waitForSelector('#review .card.revealed');
   assert.match(await page.locator('#review .card-q').innerText(), /Tomas Hardi "Qaranlıq/);
+  assert.equal(await page.locator('#review').innerText().then(t => t.includes('___')), false);
   await page.evaluate(() => endReview());
-
-  // The setting turns the hiding off.
-  await page.evaluate(id => { rvOpts.mask = false; startReview([byId(id)]); }, plain.id);
-  assert.match(await page.locator('#review .card-q').innerText(), /Tomas Hardi "Qaranlıq/);
+  assert.equal(await page.locator('#review').innerText().then(t => t.includes('cavabı gizlət')), false);
   assert.deepEqual(D.errors, []);
 });

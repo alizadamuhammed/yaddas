@@ -193,7 +193,7 @@ function startReview(list, opts = rvOpts) {
   rv = {
     queue: (opts.only === 'due' ? list : shuffle(list)).slice(0, n).map(i => i.id),
     i: 0, revealed: false, timedOut: false,
-    opts: { tags: [...opts.tags], mode: opts.mode, only: opts.only, star: opts.star, count: opts.count, timer: +opts.timer || 0, mask: opts.mask !== false, newPerDay: opts.newPerDay },
+    opts: { tags: [...opts.tags], mode: opts.mode, only: opts.only, star: opts.star, count: opts.count, timer: +opts.timer || 0, newPerDay: opts.newPerDay },
     started: Date.now(), shownAt: 0, results: [], saved: false,
   };
   render();
@@ -436,7 +436,6 @@ function reviewHomeView() {
     el('div', { className: 'setup-row' }, el('span', { className: 'setup-label', textContent: 'Hər karta vaxt' }),
       segmented([[0, 'Yox'], [5, '5 san'], [7, '7'], [10, '10'], [15, '15'], [30, '30']], rvOpts.timer, v => set({ timer: v }))),
     el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: rvOpts.star, onchange: e => set({ star: e.target.checked }) }), ' Yalnız ulduzlular'),
-    el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: rvOpts.mask !== false, onchange: e => set({ mask: e.target.checked }) }), ' Mətndə cavabı gizlət (___)'),
     el('button', {
       type: 'button', className: 'primary big start', disabled: !n,
       textContent: n ? `▶ Başla: ${n} kart` + (rvOpts.timer ? ` · ${rvOpts.timer} san` : '') : rvOpts.only === 'due' ? '✅ Bu gün üçün təkrar qalmayıb' : 'Bu seçimə uyğun kart yoxdur',
@@ -469,10 +468,10 @@ function reviewCardView() {
   if (it.tags?.length) { card.classList.add('tinted'); card.style = tagStyle(it.tags[0]); }
   if (rv.revealed && !rv.timedOut) addSwipe(card);
   // The question: the card's own review question if it has one (the text then comes with the answer),
-  // else the text with the answer's words hidden until the answer is shown.
+  // else the text as it is.
   const prompt = String(it.prompt || '').trim();
   if (prompt) card.append(el('p', { className: 'card-q', textContent: prompt }));
-  else card.append(el('p', { className: 'card-q', textContent: rv.revealed || rv.opts.mask === false ? it.text : maskAnswer(it.text, it.answer) }));
+  else card.append(el('p', { className: 'card-q', textContent: it.text }));
   if (rv.revealed) {
     card.append(el('p', { className: 'card-a', textContent: it.answer }));
     if (prompt) card.append(el('p', { className: 'card-text', textContent: it.text }));
