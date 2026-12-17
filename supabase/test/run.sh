@@ -38,6 +38,8 @@ echo "== 009_admin_teams.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../009_admin_te
 echo "== Admin baxışı testləri (009)"; "${PSQL[@]}" -f "$HERE/95_admin_teams_test.sql"
 echo "== 010_admin_profiles.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../010_admin_profiles.sql"; "${PSQL[@]}" -f "$HERE/../010_admin_profiles.sql"
 echo "== Admin profil testləri (010)"; "${PSQL[@]}" -f "$HERE/96_admin_profiles_test.sql"
+echo "== 011_no_duplicates.sql (2 dəfə)"; "${PSQL[@]}" -f "$HERE/../011_no_duplicates.sql"; "${PSQL[@]}" -f "$HERE/../011_no_duplicates.sql"
+echo "== Təkrar fakt testləri (011)"; "${PSQL[@]}" -f "$HERE/97_no_duplicates_test.sql"
 echo "== 006-dan sonra 002, 003, 005 özləri dayanır (sızma qayıtmır)"
 for f in 002_storage.sql 003_profiles.sql 005_sharing.sql; do
   if "${PSQL[@]}" -f "$HERE/../$f" >/dev/null 2>&1; then echo "YIXILDI: $f 006-dan sonra işlədi"; exit 1; fi

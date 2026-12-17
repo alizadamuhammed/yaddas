@@ -226,6 +226,7 @@ function renderFeed() {
 // A private copy in my notes, with its pictures (copied into my own files, so they stay
 // when the author deletes or stops sharing the record). Also used for records sent to me (sends.js).
 async function copyShared(owner, type, data, extra = {}) {
+  if (type === 'fact' && sameText('fact', data?.text)) throw new Error(DUP_FACT);
   const it = sharedRecord(data);   // known fields only, of the right type
   const paths = [];
   for (const p of it.images) {

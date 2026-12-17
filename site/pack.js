@@ -246,8 +246,17 @@ function packRecord(c, pk, paths, stamp) {
 }
 
 async function savePick() {
-  const chosen = pack.items.filter(c => pickMarks[c.id] === 'keep' && !inNotes(c.id));
-  if (!chosen.length) return;
+  // A fact already in the notes (by its text), or twice in the pack, is added once.
+  const seen = new Set();
+  let dup = 0;
+  const chosen = pack.items.filter(c => pickMarks[c.id] === 'keep' && !inNotes(c.id)).filter(c => {
+    const k = textKey(c.text);
+    if ((c.type || 'fact') !== 'fact' || !k) return true;
+    if (seen.has(k) || sameText('fact', c.text)) { dup++; return false; }
+    seen.add(k);
+    return true;
+  });
+  if (!chosen.length) { if (dup) toast(dup === 1 ? DUP_FACT : `Seçilən ${dup} kart onsuz da siyahınızda var.`, [], 6000); return; }
   $('#pick-save').disabled = true;
   const now = Date.now();
   const add = [];
@@ -265,7 +274,7 @@ async function savePick() {
   items = mergeItems(items, add);
   changed();
   renderPick();
-  toast(`${add.length} kart əlavə olundu.`, [['Faktlara bax →', () => { pickDialog.close(); go('fact'); }]], 6000);
+  toast(`${add.length} kart əlavə olundu.` + (dup ? ` ${dup} kart onsuz da siyahında idi, əlavə olunmadı.` : ''), [['Faktlara bax →', () => { pickDialog.close(); go('fact'); }]], 6000);
 }
 
 $('#file-pack').addEventListener('change', async e => {

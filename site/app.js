@@ -204,6 +204,11 @@ function otherErrorText(err) {
   return 'Xəta baş verdi' + (err?.code ? ` (kod ${err.code})` : '') + '. Yenidən cəhd et.';
 }
 
+// The same text (case, extra spaces and Azerbaijani letters aside) is the same record: a fact is kept once.
+const textKey = s => fold(s || '').replace(/\s+/g, ' ').trim();
+const sameText = (type, text, exceptId) => { const t = textKey(text); return !!t && live().some(i => i.type === type && i.id !== exceptId && textKey(i.text) === t); };
+const DUP_FACT = 'Bu fakt onsuz da siyahınızda var.';
+
 // Dates in Azerbaijani (browsers often lack the month names).
 const AZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
 const AZ_DAYS = ['bazar', 'bazar ertəsi', 'çərşənbə axşamı', 'çərşənbə', 'cümə axşamı', 'cümə', 'şənbə'];
@@ -672,6 +677,8 @@ function submitEditor() {
   if (teamEditor) { teamEditor.save(data); return; }   // teams.js closes the dialog when it is saved
   // Look the record up by id: a sync may have replaced the object meanwhile.
   const cur = editingId && byId(editingId);
+  // A fact is kept once (an old duplicate may still be saved unchanged).
+  if (type === 'fact' && (!cur || textKey(cur.text) !== textKey(text)) && sameText('fact', text, editingId)) { alert(DUP_FACT); return; }
   if (cur) touch(cur, data);
   else {
     const rec = { id: newId(), type, created: Date.now(), updated: Date.now(), ...data };

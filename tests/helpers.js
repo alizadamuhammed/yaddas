@@ -66,10 +66,15 @@ function fakeSupabase(opts = {}) {
     teamMembers: [],     // { team_id, user_id, role, status, invited_by, created_at, joined_at }
     teamItems: [],       // { id, team_id, author, type, data, created_at, updated_at }
     teamPlays: [],       // { team_id, item_id, user_id, at }
+    sendMarks: new Map(), // 011: 'sender|recipient|key' -> { status, at }
   };
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Expose-Headers': '*' };
   const json = (route, status, body) => route.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json', 'x-supabase-api-version': '2024-01-01' }, body: JSON.stringify(body) });
-  const err = (route, status, code, msg) => json(route, status, { code, error_code: code, msg, message: msg });
+  const err = (route, status, code, msg, hint) => json(route, status, { code, error_code: code, msg, message: msg, hint: hint ?? null });
+  // 011_no_duplicates.sql: a fact's text, case and spaces aside.
+  const fkey = t => String(t ?? '').trim().replace(/\s+/g, ' ').replace(/[İIı]/g, 'i').toLowerCase() || null;
+  const markBlock = m => !m ? null : ['pending', 'accepted'].includes(m.status) ? m.status
+    : m.status === 'declined' && m.at > Date.now() - 7 * 86400000 ? 'declined' : null;
   const userObj = (email, u) => ({
     id: u.id, aud: 'authenticated', role: 'authenticated', email,
     email_confirmed_at: u.confirmed ? '2026-12-15T00:00:00Z' : null,
@@ -247,6 +252,15 @@ function fakeSupabase(opts = {}) {
           if ('sender' in r || 'status' in r || 'result' in r) return err(route, 401, '42501', 'permission denied for table sends');
           if (!friendsWith(uid, r.recipient)) return err(route, 403, '42501', 'new row violates row-level security policy for table "sends"');
         }
+        const marks = new Map(state.sendMarks);
+        for (const r of list) {
+          const k = r.type === 'fact' && fkey(r.data?.text);
+          if (!k) continue;
+          const mk = `${uid}|${r.recipient}|${k}`, b = markBlock(marks.get(mk));
+          if (b) return err(route, 400, 'P0001', 'this fact was already sent to this friend', 'send_once_' + b);
+          marks.set(mk, { status: 'pending', at: Date.now() });
+        }
+        state.sendMarks = marks;
         for (const r of list) state.sends.push({ id: r.id, sender: uid, recipient: r.recipient, batch: r.batch ?? null, type: r.type,
           data: { ...publicData(r.data), type: r.type }, message: (r.message || '').trim() || null, quiz: !!r.quiz,
           status: 'pending', result: null, created_at: new Date(Date.now() + state.sends.length).toISOString(), answered_at: null });
@@ -262,7 +276,11 @@ function fakeSupabase(opts = {}) {
           if ('result' in body && body.result !== r.result && (r.result || r.status !== 'pending' || !r.quiz)) return err(route, 400, 'P0001', 'quiz already answered');
         }
         for (const r of rows) {
-          if ('status' in body && body.status !== r.status) Object.assign(r, { status: body.status, answered_at: new Date().toISOString() });
+          if ('status' in body && body.status !== r.status) {
+            Object.assign(r, { status: body.status, answered_at: new Date().toISOString() });
+            const k = r.type === 'fact' && fkey(r.data?.text);
+            if (k) state.sendMarks.set(`${r.sender}|${r.recipient}|${k}`, { status: r.status, at: Date.now() });
+          }
           if ('result' in body) r.result = body.result;
         }
         return route.fulfill({ status: 204, headers: cors });
@@ -270,12 +288,39 @@ function fakeSupabase(opts = {}) {
       if (req.method() === 'DELETE') {
         const gone = new Set(mine().filter(r => r.sender === uid || r.status !== 'pending'));
         state.sends = state.sends.filter(r => !gone.has(r));
+        for (const r of gone) {
+          const mk = `${r.sender}|${r.recipient}|${fkey(r.data?.text)}`;
+          if (r.type === 'fact' && r.status === 'pending' && state.sendMarks.get(mk)?.status === 'pending') state.sendMarks.delete(mk);
+        }
         return route.fulfill({ status: 204, headers: cors });
       }
     }
     // 008_teams.sql: the admin decides on requests; members read their team; the captain invites,
     // the invited user accepts; members add records (a whitelisted copy), the author edits, the author
     // or the captain deletes; "Oynadım" in my own name only.
+    if (p === '/rest/v1/rpc/send_blocks' || p === '/rest/v1/rpc/team_fact_dups') {
+      const hit = byToken(req.headers().authorization);
+      if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
+      if (state.noDupCheck) return err(route, 404, 'PGRST202', 'Could not find the function ' + p + ' in the schema cache');
+      const uid = hit[1].id;
+      const texts = (body.p_texts || []).map(fkey);
+      if (p === '/rest/v1/rpc/send_blocks') {
+        const out = [];
+        for (const recipient of body.p_recipients || []) texts.forEach((k, i) => {
+          const m = k && state.sendMarks.get(`${uid}|${recipient}|${k}`), b = markBlock(m);
+          if (b) out.push({ recipient, i: i + 1, status: b, until: m.status === 'declined' ? new Date(m.at + 7 * 86400000).toISOString() : null });
+        });
+        return json(route, 200, out);
+      }
+      const out = [];
+      for (const team_id of body.p_teams || []) {
+        if (!state.teamMembers.some(x => x.team_id === team_id && x.user_id === uid && x.status === 'active') && !state.admins.has(uid)) continue;
+        texts.forEach((k, i) => {
+          if (k && state.teamItems.some(r => r.team_id === team_id && r.type === 'fact' && fkey(r.data?.text) === k)) out.push({ team_id, i: i + 1 });
+        });
+      }
+      return json(route, 200, out);
+    }
     if (p === '/rest/v1/rpc/is_admin' || p.startsWith('/rest/v1/rpc/admin_') || p.startsWith('/rest/v1/team')) {
       const hit = byToken(req.headers().authorization);
       if (!hit) return err(route, 401, 'PGRST301', 'JWT expired');
@@ -383,12 +428,20 @@ function fakeSupabase(opts = {}) {
           if (list.some(r => !['fact', 'question'].includes(r.type))) return err(route, 400, '23514', 'violates check constraint "team_items_type"');
           const rows = list.map(r => ({ id: r.id || crypto.randomUUID(), team_id: r.team_id, author: uid, type: r.type, data: teamData(r.data, r.type), created_at: stamp() }));
           for (const r of rows) r.updated_at = r.created_at;
+          const has = state.teamItems.slice();
+          for (const r of rows) {
+            const k = r.type === 'fact' && fkey(r.data?.text);
+            if (k && has.some(x => x.team_id === r.team_id && x.type === 'fact' && fkey(x.data?.text) === k)) return err(route, 400, 'P0001', 'this fact is already in the team', 'team_dup');
+            has.push(r);
+          }
           state.teamItems.push(...rows);
           return done(rows);
         }
         if (m === 'PATCH') {
           if (!keysOnly(body, ['data'])) return noGrant();
           const rows = seen().filter(r => r.author === uid);
+          const k = fkey(body.data?.text);
+          if (k && rows.some(r => r.type === 'fact' && state.teamItems.some(x => x !== r && x.team_id === r.team_id && x.type === 'fact' && fkey(x.data?.text) === k))) return err(route, 400, 'P0001', 'this fact is already in the team', 'team_dup');
           for (const r of rows) Object.assign(r, { data: teamData(body.data, r.type), updated_at: stamp() });
           return done(rows);
         }

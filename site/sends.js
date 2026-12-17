@@ -20,6 +20,7 @@ function sendErrorText(err) {
   const msg = String(err?.message || err || '');
   if (!navigator.onLine || /failed to fetch|networkerror|load failed/i.test(msg)) return 'İnternet bağlantısı yoxdur.';
   if (err?.code === '42P01' || err?.code === 'PGRST205') return 'Bazada göndərmə hissəsi yoxdur (supabase/007_sends.sql işlədilməyib).';
+  if (/^send_once/.test(err?.hint || '') || /already sent to this friend/.test(msg)) return 'Bu fakt bu dosta artıq göndərilib.';
   if (err?.hint === 'send_daily_limit' || /too many sends/.test(msg)) return 'Bu gün çox göndərmisən (gündə 200). Sabah yenidən cəhd et.';
   if (err?.code === '42501') return 'Göndərilmədi: bu istifadəçi artıq dostun deyil.';
   if (/already answered/.test(msg)) return 'Buna artıq cavab verilib.';
@@ -97,15 +98,19 @@ async function submitSend() {
     const quiz = $('#send-quiz').checked;
     const message = $('#send-message').value.trim() || null;
     const batch = sendList.length > 1 ? crypto.randomUUID() : null;
-    const rows = to.flatMap(recipient => sendList.map(it => ({
+    // A fact goes to a friend once: not while it waits, never after "qəbul", after "rədd" in 7 days.
+    const blocks = await sendBlocks(to);
+    const rows = to.flatMap(recipient => sendList.filter((it, i) => !blocks.has(recipient + ':' + i)).map(it => ({
       id: crypto.randomUUID(), recipient, batch, type: it.type, data: sendData(it), message, quiz: quiz && canQuiz(it),
     })));
+    if (!rows.length) throw new Error(blockText([...blocks.values()]));
     for (let i = 0; i < rows.length; i += 100) {
       const { error } = await sb.from('sends').insert(rows.slice(i, i + 100));
       if (error) throw error;
     }
-    const names = to.map(id => '@' + (social.people.get(id)?.username || '…')).join(', ');
-    sendMsg(`Göndərildi: ${names}. Cavabı "Gələnlər → Göndərdiklərim"-də görəcəksən.`, true);
+    const names = [...new Set(rows.map(r => r.recipient))].map(id => '@' + (social.people.get(id)?.username || '…')).join(', ');
+    sendMsg(`Göndərildi: ${names}. Cavabı "Gələnlər → Göndərdiklərim"-də görəcəksən.`
+      + (blocks.size ? ' Göndərilmədi: ' + blockText([...blocks.values()]) : ''), true);
     btn.hidden = true;
     $('#send-cancel').textContent = 'Bağla';
     inbox.loaded = false;
@@ -114,6 +119,29 @@ async function submitSend() {
     btn.disabled = false;
     btn.textContent = 'Yenidən göndər';
   }
+}
+
+// recipient:index (in sendList) -> why it cannot go now. Not knowing (an older database) finds none:
+// the server refuses a repeat anyway.
+async function sendBlocks(to) {
+  const out = new Map();
+  if (!sendList.some(it => it.type === 'fact')) return out;
+  try {
+    const { data, error } = await sb.rpc('send_blocks', { p_recipients: to, p_texts: sendList.map(it => it.type === 'fact' ? it.text || '' : '') });
+    if (error) throw error;
+    for (const r of data || []) out.set(r.recipient + ':' + (r.i - 1), { ...r, it: sendList[r.i - 1] });
+  } catch { /* none known */ }
+  return out;
+}
+function blockText(list) {
+  const why = b => {
+    const who = '@' + (social.people.get(b.recipient)?.username || '…');
+    if (b.status === 'accepted') return `${who} bu faktı artıq qəbul edib.`;
+    if (b.status === 'pending') return `${who} bu faktı hələ cavablamayıb.`;
+    return `${who} bu faktı rədd edib: ${azDate(b.until)} tarixindən sonra yenə göndərə bilərsən.`;
+  };
+  if (list.length === 1) return (sendList.length > 1 ? `«${sendTitle(list[0].it)}»: ` : '') + why(list[0]);
+  return `${list.length} göndəriş (bu faktlar həmin dostlara artıq göndərilib).`;
 }
 
 $('#send-form').addEventListener('submit', e => { e.preventDefault(); submitSend(); });
@@ -158,7 +186,6 @@ async function updateInboxBadge() {
 
 const inboxMsg = (text, ok = false) => setMsg($('#inbox-msg'), text, ok);
 const person = id => social.people.get(id) || { id, username: '…' };
-const sameText = (type, text) => { const t = fold(text || ''); return !!t && live().some(i => i.type === type && fold(i.text || '') === t); };
 
 async function openInbox(tab = 'in') {
   $('#menu-sheet').open && $('#menu-sheet').close();
@@ -311,11 +338,15 @@ async function answerSend(r, status, btn) {
 }
 async function acceptAll(rows, btn) {
   btn.disabled = true;
-  for (const r of rows.filter(x => x.status === 'pending')) {
+  // A fact I already have is left pending (to decline); the rest are accepted.
+  const pending = rows.filter(x => x.status === 'pending');
+  const dups = pending.filter(x => x.type === 'fact' && sameText('fact', x.data?.text));
+  for (const r of pending.filter(x => !dups.includes(x))) {
     const b = document.querySelector(`.inbox-card[data-id="${r.id}"] button.primary`) || btn;
     await answerSend(r, 'accepted', b);
     if (r.status !== 'accepted') { btn.disabled = false; return; }
   }
+  if (dups.length) { inboxMsg(`${dups.length} fakt onsuz da siyahında var: qəbul olunmadı.`); btn.disabled = false; }
 }
 
 // ---------- Göndərdiklərim ----------

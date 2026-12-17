@@ -32,6 +32,7 @@ function teamErrorText(err) {
   if (hint === 'team_captain_stays' || /captain cannot leave/.test(msg)) return 'Kapitan komandadan çıxa bilməz.';
   if (hint === 'team_items_daily' || /team records today/.test(msg)) return 'Bu gün komandalara çox qeyd yazmısan (gündə 300). Sabah davam et.';
   if (hint === 'team_items_limit' || /too many records/.test(msg)) return 'Komandada qeyd çoxdur (ən çox 5000). Köhnələrdən bəzilərini sil.';
+  if (hint === 'team_dup' || /already in the team/.test(msg)) return 'Bu fakt onsuz da komandanızda var.';
   if (hint === 'item_too_large' || /too large|too many images/.test(msg)) return 'Qeyd çox böyükdür (mətn və ya şəkillər).';
   if (/already decided/.test(msg)) return 'Bu sorğuya artıq cavab verilib.';
   if (err?.code === '23505') return 'Bu istifadəçi artıq komandadadır və ya dəvət olunub.';
@@ -653,7 +654,7 @@ function teamSaver(type, row, done) {
       if (res.error) throw res.error;
       if (row && !res.data?.length) throw Object.assign(new Error('denied'), { code: '42501' });
       // "Öz faktlarıma da yaz": the same fact, private, in my notes too.
-      if (!row && type === 'fact' && $('#f-team-mine').checked) {
+      if (!row && type === 'fact' && $('#f-team-mine').checked && !sameText('fact', data.text)) {
         const now = Date.now();
         items.push({ ...data, id: newId(), type: 'fact', created: now, updated: now, visibility: 'private' });
         changed();
@@ -735,7 +736,7 @@ async function openTeamSend(list) {
   if (!account.user || !all.length) return;
   const its = all.slice(0, SEND_MAX);
   teamSendItems = its;
-  const it = its.length === 1 ? its[0] : null;   // the "already there" check is for one fact
+  const it = its.length === 1 ? its[0] : null;
   const m = $('#team-send-msg');
   m.textContent = ''; m.classList.remove('ok');
   $('#team-send-what').textContent = it ? 'Fakt: ' + (it.text || it.answer || '').slice(0, 90)
@@ -747,25 +748,29 @@ async function openTeamSend(list) {
   teamSendDialog.open || teamSendDialog.showModal();
   try { await loadTeams(); } catch (err) { m.textContent = teamErrorText(err); }
   const mine = activeTeams();
-  // Where I already wrote this fact (same text), in any of my teams: the server finds it by the text's start.
-  const sentTo = new Set();
-  if (mine.length && it?.text) {
-    try {
-      const { data, error } = await sb.from('team_items').select('team_id').eq('author', account.user.id).eq('type', 'fact')
-        .in('team_id', mine.map(t => t.id)).like('data->>text', likeEscape(it.text.slice(0, 300)) + '%').limit(100);
-      if (error) throw error;
-      for (const r of data) sentTo.add(r.team_id);
-    } catch { /* not knowing only hides the warning */ }
-  }
+  // Which of these facts each team already has (by the text, whoever wrote it).
+  const dups = mine.length ? await teamDups(mine.map(t => t.id), its) : new Map();
   if (teamSendItems !== its || !teamSendDialog.open) return;
   $('#team-send-go').hidden = !mine.length;
   $('#team-send-teams').replaceChildren(...(mine.length ? mine.map(t => {
-    const sent = sentTo.has(t.id);
+    const n = dups.get(t.id)?.size || 0;
+    const all = n === its.length;
     return el('label', { className: 'send-friend' },
-      el('input', { type: 'checkbox', value: t.id, checked: mine.length === 1 && !sent }),
+      el('input', { type: 'checkbox', value: t.id, checked: mine.length === 1 && !all, disabled: all }),
       el('span', { className: 'team-row-text' }, el('b', { textContent: t.name }),
-        sent ? el('span', { className: 'badge-dup', textContent: 'Bu fakt artıq orada var' }) : null));
+        n ? el('span', { className: 'badge-dup', textContent: it ? 'Bu fakt artıq orada var' : `${n} fakt artıq orada var` }) : null));
   }) : [el('p', { className: 'muted', textContent: 'Hələ heç bir komandada deyilsən.' })]));
+}
+// team id -> indexes (in `its`) of the facts it already has. Not knowing (an older database) finds none:
+// the server refuses a duplicate anyway.
+async function teamDups(teamIds, its) {
+  const out = new Map();
+  try {
+    const { data, error } = await sb.rpc('team_fact_dups', { p_teams: teamIds, p_texts: its.map(it => it.text || '') });
+    if (error) throw error;
+    for (const r of data || []) (out.get(r.team_id) || out.set(r.team_id, new Set()).get(r.team_id)).add(r.i - 1);
+  } catch { /* none known */ }
+  return out;
 }
 $('#team-send-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -778,16 +783,32 @@ $('#team-send-form').addEventListener('submit', async e => {
   m.classList.remove('ok');
   m.textContent = 'Göndərilir…';
   try {
+    // A fact the team already has is left out; the same text twice among these goes once.
+    const dups = await teamDups(to, its);
     const rows = [];
-    for (const it of its) {
+    let skipped = 0;
+    for (const team_id of to) {
+      const seen = new Set();
+      its.forEach((it, i) => {
+        const k = textKey(it.text);
+        if (dups.get(team_id)?.has(i) || seen.has(k)) { skipped++; return; }
+        seen.add(k);
+        rows.push({ id: crypto.randomUUID(), team_id, type: 'fact', it });
+      });
+    }
+    if (!rows.length) throw new Error(its.length === 1 ? 'Bu fakt onsuz da komandanızda var.' : 'Seçilən faktların hamısı onsuz da komandanızda var.');
+    const sent = new Set(rows.map(r => r.it));
+    const data = new Map();
+    for (const it of sent) {
       const d = teamData(it, 'fact');
       await uploadTeamPics(d.images);
-      rows.push(...to.map(team_id => ({ id: crypto.randomUUID(), team_id, type: 'fact', data: d })));
+      data.set(it, d);
     }
-    const { error } = await sb.from('team_items').insert(rows);
+    const { error } = await sb.from('team_items').insert(rows.map(({ it, ...r }) => ({ ...r, data: data.get(it) })));
     if (error) throw error;
-    const names = to.map(id => '«' + (teams.list.find(t => t.id === id)?.name || '') + '»').join(', ');
-    m.textContent = (its.length > 1 ? `${its.length} fakt göndərildi: ` : 'Göndərildi: ') + `${names}.`;
+    const names = [...new Set(rows.map(r => r.team_id))].map(id => '«' + (teams.list.find(t => t.id === id)?.name || '') + '»').join(', ');
+    m.textContent = (its.length > 1 ? `${sent.size} fakt göndərildi: ` : 'Göndərildi: ') + `${names}.`
+      + (skipped ? ` ${skipped} fakt onsuz da komandada var idi, göndərilmədi.` : '');
     m.classList.add('ok');
     btn.hidden = true;
     $('#team-send-cancel').textContent = 'Bağla';

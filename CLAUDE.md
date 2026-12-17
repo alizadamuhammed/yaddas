@@ -17,7 +17,7 @@
 - **Backend:** Supabase layihəsi `lqugnykkxpnsjvcyzfdx`, region `eu-west-2`.
   - `site/config.js` faylında yalnız URL və publishable açar var (açıq olmaq üçündür).
   - Auth: e-poçt təsdiqi açıqdır, minimum parol 8 simvoldur. Site URL `https://yaddas.pages.dev`.
-- **SQL:** `supabase/001`…`006` sıra ilə işlədilib; `007_sends.sql` (dosta göndər) 006-dan sonra, `008_teams.sql` (komandalar) 007-dən sonra, `009_admin_teams.sql` (admin bütün komandalara baxır) 008-dən sonra, `010_admin_profiles.sql` (admin "Profillər": hamının faktları, yalnız oxumaq) 009-dan sonra işlədilməlidir. 006 artıq işlədildiyi üçün 002, 003 və 005 yenidən işlədilsə özləri dayanır.
+- **SQL:** `supabase/001`…`006` sıra ilə işlədilib; `007_sends.sql` (dosta göndər) 006-dan sonra, `008_teams.sql` (komandalar) 007-dən sonra, `009_admin_teams.sql` (admin bütün komandalara baxır) 008-dən sonra, `010_admin_profiles.sql` (admin "Profillər": hamının faktları, yalnız oxumaq) 009-dan sonra işlədilməlidir, `011_no_duplicates.sql` (eyni fakt komandada və dosta göndərişdə bir dəfə) 010-dan sonra işlədilməlidir. 006 artıq işlədildiyi üçün 002, 003 və 005 yenidən işlədilsə özləri dayanır.
   - 008 admini `profiles.username = 'muha'`-nın id-si ilə `app_admins`-ə yazır; admin hüququ yalnız serverdə (RLS, trigger) yoxlanır.
   - ⛔ `supabase/test/` qovluğundakı faylları **real bazada heç vaxt işlətmə**: RLS-i sındırır və məlumatı silir.
 - **Köhnə məlumat:** qeydlər artıq Supabase hesablarındadır; saytda GitHub sinxronu və "GitHub ilə dostlar" yoxdur. Köhnə GitHub data reposu `yaddas-data` yalnız arxivdir. Köhnə versiya `kohne-app` qolundadır.
