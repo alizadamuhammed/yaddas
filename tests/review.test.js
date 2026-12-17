@@ -3,7 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { startServer, fakeSupabase, device: mkDevice } = require('./helpers');
+const { startServer, fakeSupabase, device: mkDevice, addNote } = require('./helpers');
 
 let browser, srv;
 before(async () => { srv = await startServer(); browser = await chromium.launch(); });
@@ -79,16 +79,14 @@ test('maskAnswer real paket kartlarında: cavab sözü görünmür', async () =>
   assert.deepEqual(D.errors, []);
 });
 
-test('təkrar sualı: redaktorda yazılır, təkrarda soruşulur, mətn cavabla açılır; sualsız kartda cavab gizlənir', async () => {
+test('təkrar sualı: redaktorda sahə yoxdur; paketdən gələn sual təkrarda soruşulur, redaktə onu saxlayır', async () => {
   const D = await phone();
   const page = D.page;
-  // A fact made in the editor, with a review question.
   await page.evaluate(() => openEditor(null, { type: 'fact' }));
-  await page.fill('#form [name=text]', 'Tomas Hardinin "Bir cüt mavi göz" romanında qəhrəman qayadan asılı qalıb.');
-  await page.fill('#form [name=answer]', 'Kliffhenqer');
-  await page.fill('#form [name=prompt]', 'Hansı termin Hardinin romanından yaranıb?');
-  await page.evaluate(() => submitEditor());
-  await page.waitForFunction(() => live().some(i => i.answer === 'Kliffhenqer'));
+  assert.equal(await page.locator('#form [name=prompt]').count(), 0, 'no "Təkrar sualı" field');
+  await page.evaluate(() => $('#editor').close());
+  // A fact with a review question, as a card pack brings it.
+  await addNote(page, 'Tomas Hardinin "Bir cüt mavi göz" romanında qəhrəman qayadan asılı qalıb.', { answer: 'Kliffhenqer', prompt: 'Hansı termin Hardinin romanından yaranıb?' });
   const rec = await page.evaluate(() => live().find(i => i.answer === 'Kliffhenqer'));
   assert.equal(rec.prompt, 'Hansı termin Hardinin romanından yaranıb?');
   // A fact without one: no "prompt" field is written at all.
@@ -99,10 +97,10 @@ test('təkrar sualı: redaktorda yazılır, təkrarda soruşulur, mətn cavabla 
   const plain = await page.evaluate(() => live().find(i => i.answer === 'Tomas Hardi'));
   assert.equal('prompt' in plain, false);
 
-  // Editing keeps it, and clearing it clears it.
+  // Editing and saving keeps it.
   await page.evaluate(id => openEditor(byId(id)), rec.id);
-  assert.equal(await page.inputValue('#form [name=prompt]'), 'Hansı termin Hardinin romanından yaranıb?');
-  await page.evaluate(() => { document.querySelector('#editor').close(); });
+  await page.evaluate(() => submitEditor());
+  assert.equal(await page.evaluate(id => byId(id).prompt, rec.id), 'Hansı termin Hardinin romanından yaranıb?');
 
   // Review: with the prompt, the text stays hidden until the answer.
   await page.click('.nav-btn[data-type=review]');

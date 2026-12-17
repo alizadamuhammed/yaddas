@@ -579,7 +579,6 @@ function openEditor(it = null, prefill = null) {
 
   form.text.value = it?.text ?? pre?.text ?? '';
   form.answer.value = it?.answer ?? '';
-  form.prompt.value = it?.prompt ?? '';
   form.link.value = it?.link ?? '';
   form.source.value = it?.source ?? pre?.source ?? '';
   form.author.value = it?.author ?? pre?.author ?? '';
@@ -664,9 +663,6 @@ function submitEditor() {
   if (draftBook && !teamEditor) Object.assign(data, draftBook);
   if (type === 'fact') {
     data.answer = form.answer.value.trim();
-    // The review question: optional; not written at all while it was never used.
-    const prompt = form.prompt.value.trim();
-    if (prompt || byId(editingId)?.prompt) data.prompt = prompt;
   }
   if (type === 'quote') Object.assign(data, {
     author: form.author.value.trim(),
